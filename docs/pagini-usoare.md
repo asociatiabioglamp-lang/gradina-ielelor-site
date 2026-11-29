@@ -54,6 +54,9 @@ Local nu există tema `giw`, Elementor, hoteller, BRW (plugin comercial) și cup
   - Erori de tip „Refused to execute script / apply style ... MIME type” apar în testul din centrul de date și pe prima pagină neatinsă (și mai multe): firewall-ul hostingului servește pagina „One moment, please” pentru unele fișiere când vin multe deodată. Nu vin de la 1.10.0.
 - De făcut în 1.10.1 (mică, cu teste): (1) `needs_booking()` să se uite la șablon, nu la textul vechi al paginii, ca Glamping și Camping să scape de fișierele BRW; (2) să dispară scripturile din nucleu rămase degeaba pe paginile noi (`jquery-ui-*`, `masonry`, `imagesloaded`; WordPress le readuce singur dacă le cere altceva).
 
+## 1.10.1 (pregătită, neinstalată)
+Corectează ce a arătat măsurătoarea de pe live: Glamping și Camping țineau ~22 de fișiere BRW pentru că textul vechi al paginii conține un cod scurt BRW pe care șablonul nu-l afișează. Acum decizia „are formular de rezervare / blocuri WooCommerce” se ia după șablon (`content-page.php` și `point-page.php` afișează textul din WordPress; ofertele, galeria, harta etc. nu). Dispar și scripturile din nucleu rămase degeaba (`jquery-ui-*`, `masonry`, `imagesloaded`, `wp-a11y`) pe paginile fără formular și fără coduri scurte în text; dacă un script păstrat are nevoie de ele, WordPress le readuce singur. Împreună cu calendarul de căutare limitat la sezon: `docs/calendar-sezon.md`.
+
 ## Revenire
 Setări → Grădina Ielelor → Pagini ușoare → **Oprit** → Salvează. Sau instalezi din nou arhiva 1.9.0/1.8.0 din Release.
 
