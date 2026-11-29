@@ -1,13 +1,15 @@
 // Test pentru versiunea 1.10.1, pe WordPress local pornit pe 127.0.0.1:9400/9401 (vezi tools/local-wp/README.md). NUMAI LOCAL: se autentifică cu admin/password,
 // schimbă nivelul „Pagini ușoare” și fereastra calendarului de căutare (la sfârșit le pune pe valorile implicite).
 // Are nevoie de: mu-plugin-urile din tools/local-wp/mu-plugins (gi-test-1-10-0.php, gi-test-1-10-1.php și gi-test-1-10-1-datepicker.js, toate trei în wp-content/mu-plugins).
-// Variabile opționale: GI_BASE, GI_PHP_LOG, GI_SHOTS.
+// Variabile opționale: GI_BASE, GI_PHP_LOG, GI_SHOTS, GI_REAL_DIR (folderul cu fișierele REALE ale BRW descărcate de pe live: easepick.min.js, ova-brw-frontend.min.js, extra-live.js și, opțional, easepick.min.css;
+// în mu-plugins/gi-real-brw/ pe serverul local; nu se publică în depozit).
+// Testul nu depinde de ziua în care rulează: ferestrele de probă se calculează față de „azi” al serverului local, iar „minDate/maxDate” ale BRW de probă urmează și ele ziua de azi.
 // Verifică:
 //  - calendarul de căutare (prima pagină și paginile cu [gradina_ielelor_booking]): limitele BRW se strâng la fereastra din Setări, startDate = prima zi, limitele BRW nu se lărgesc,
-//    fără fereastră sau cu sezonul trecut nu se schimbă nimic, alte pagini neatinse; setări: valori implicite, salvare, date greșite, fereastră întoarsă, salvare parțială;
+//    fără fereastră sau cu sezonul trecut nu se schimbă nimic, alte pagini neatinse; setări: valori implicite, salvare, date greșite sau fereastră întoarsă (rămân valorile de dinainte), salvare parțială;
 //  - pagini ușoare după șablon: Glamping (are cod scurt BRW în textul vechi) nu mai ține fișierele BRW; pagina simplă cu [ovabrw_search] și prima pagină (nivelul 2) le țin;
-//    scripturile din nucleu rămase degeaba dispar pe paginile fără formular și rămân pe cele cu formular; dependența unui script păstrat readuce jquery-ui-core;
-//  - (opțional, dacă există fișierele REALE ale BRW în mu-plugins/gi-real-brw/) calendarul adevărat: se deschide la mai 2027, iarna e blocată, octombrie blocat;
+//    scripturile din nucleu rămase degeaba dispar pe paginile fără formular și rămân pe cele cu formular sau cu coduri scurte în text; dependența unui script păstrat readuce jquery-ui-core;
+//  - (opțional, cu fișierele REALE ale BRW) calendarul adevărat: se deschide la prima lună a ferestrei, zilele din afara ei sunt blocate, câmpul de dată rămâne gol;
 //  - fără erori PHP.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -20,12 +22,19 @@ const PHP_LOG = process.env.GI_PHP_LOG || '';
 const SHOTS = process.env.GI_SHOTS || '';
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); }
 let failures = 0;
+let skipped = 0;
 function ok(condition, text) { console.log((condition ? '[OK]     ' : '[EROARE] ') + text); if (!condition) { failures++; } }
 const logLines = () => { try { return PHP_LOG ? fs.readFileSync(PHP_LOG, 'utf8').split('\n').filter(Boolean).length : 0; } catch (e) { return 0; } };
 
 const BRW = ['ovabrw-frontend', 'ova-timepicker', 'ova-calendar'];
-const CORE_EXTRA = ['jquery-ui-core', 'jquery-ui-widget', 'jquery-ui-mouse', 'jquery-ui-menu', 'jquery-ui-autocomplete', 'jquery-ui-slider', 'jquery-ui-datepicker', 'masonry', 'imagesloaded', 'wp-a11y'];
+const CORE_EXTRA = ['jquery-ui-core', 'jquery-ui-widget', 'jquery-ui-mouse', 'jquery-ui-position', 'jquery-ui-menu', 'jquery-ui-autocomplete', 'jquery-ui-slider', 'jquery-ui-datepicker', 'jquery-touch-punch', 'masonry', 'imagesloaded', 'wp-a11y'];
 const REAL_DIR_OK = (() => { try { return ['easepick.min.js', 'ova-brw-frontend.min.js', 'extra-live.js'].every((f) => fs.existsSync(process.env.GI_REAL_DIR + '/' + f)); } catch (e) { return false; } })();
+
+// date zz-ll-aaaa
+const D = (s) => { const [d, m, y] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const F = (dt) => String(dt.getUTCDate()).padStart(2, '0') + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + dt.getUTCFullYear();
+const plus = (s, n) => { const dt = D(s); dt.setUTCDate(dt.getUTCDate() + n); return F(dt); };
+const ISO = (s) => D(s).toISOString().slice(0, 10);
 
 (async () => {
   const phpBefore = logLines();
@@ -55,45 +64,51 @@ const REAL_DIR_OK = (() => { try { return ['easepick.min.js', 'ova-brw-frontend.
   const startDate = (html) => { const m = html.match(/"startDate":"([^"]*)"/); return m ? m[1] : null; };
 
   // ---------- valori implicite ----------
-  await j('/?gi_test=c1101_cfg&n=reset');
+  await j('/?gi_test=c1101_cfg&n=reset&extra=1'); // pornește fișierele de probă ale testului (scoase la sfârșit)
   const d0 = await j('/?gi_test=c1101_cfg');
-  ok(d0.from === '01-05-2027' && d0.to === '30-09-2027', 'implicit: calendarul de căutare 01-05-2027 → 30-09-2027 (' + d0.from + ' → ' + d0.to + ', azi ' + d0.azi + ')');
+  ok(d0.from === '01-05-2027' && d0.to === '30-09-2027', 'implicit: calendarul de căutare 01-05-2027 → 30-09-2027 (' + d0.from + ' → ' + d0.to + ')');
   await setLevel(0);
+  const AZI = d0.azi; const MAXB = d0.max; // limitele BRW de probă: azi și peste ~13 luni
+  const FROM = plus(AZI, 30); const TO = plus(AZI, 200);
+  await cfg(FROM, TO);
 
   // ---------- calendarul de căutare ----------
   const hubBase = await get('/');
   const l0 = lock(hubBase);
-  ok(l0 && l0.min === '01-05-2027' && l0.max === '30-09-2027', 'prima pagină: limitele calendarului sunt 01-05-2027 și 30-09-2027 (' + JSON.stringify(l0) + ')');
-  ok(startDate(hubBase) === '01-05-2027', 'prima pagină: calendarul se deschide la prima zi (startDate 01-05-2027)');
+  ok(l0 && l0.min === FROM && l0.max === TO, 'prima pagină: limitele calendarului sunt ' + FROM + ' și ' + TO + ' (' + JSON.stringify(l0) + ')');
+  ok(startDate(hubBase) === FROM, 'prima pagină: calendarul se deschide la prima zi (startDate ' + FROM + ')');
   ok((hubBase.match(/"LockPlugin":\{/g) || []).length === 1 && (hubBase.match(/var datePickerOptions/g) || []).length === 1, 'prima pagină: un singur bloc de setări al calendarului, întreg');
   const cautare = await get(pagini.cautare);
-  ok((lock(cautare) || {}).min === '01-05-2027', 'pagina cu [gradina_ielelor_booking]: aceleași limite');
+  ok((lock(cautare) || {}).min === FROM, 'pagina cu [gradina_ielelor_booking]: aceleași limite');
   const simpla = await get(pagini.simpla);
   const ls = lock(simpla);
-  ok(ls && ls.min === '29-11-2026' && ls.max === '31-12-2027' && startDate(simpla) === '', 'pagină simplă (fără formular de căutare): setările BRW neatinse (' + JSON.stringify(ls) + ')');
+  ok(ls && ls.min === AZI && ls.max === MAXB && startDate(simpla) === '', 'pagină simplă (fără formular de căutare): setările BRW neatinse (' + JSON.stringify(ls) + ')');
   const glamping0 = await get('/glamping/');
   const lg = lock(glamping0);
-  ok(!lg || (lg.min === '29-11-2026' && startDate(glamping0) === ''), 'pagina Glamping: setările calendarului (dacă apar) neatinse');
+  ok(lg && lg.min === AZI && lg.max === MAXB && startDate(glamping0) === '', 'pagina Glamping: setările calendarului BRW neatinse (' + JSON.stringify(lg) + ')');
 
   await cfg('', '');
   const hubOff = await get('/');
-  ok(lock(hubOff).min === '29-11-2026' && lock(hubOff).max === '31-12-2027' && startDate(hubOff) === '', 'câmpuri goale: nicio limită, setările BRW neatinse');
-  await cfg('01-05-2027', '');
+  ok(lock(hubOff).min === AZI && lock(hubOff).max === MAXB && startDate(hubOff) === '', 'câmpuri goale: nicio limită, setările BRW neatinse');
+  await cfg(FROM, '');
   const hubFrom = await get('/');
-  ok(lock(hubFrom).min === '01-05-2027' && lock(hubFrom).max === '31-12-2027', 'numai prima zi: se strânge doar începutul (' + JSON.stringify(lock(hubFrom)) + ')');
-  await cfg('', '30-09-2027');
+  ok(lock(hubFrom).min === FROM && lock(hubFrom).max === MAXB, 'numai prima zi: se strânge doar începutul (' + JSON.stringify(lock(hubFrom)) + ')');
+  await cfg('', TO);
   const hubTo = await get('/');
-  ok(lock(hubTo).min === '29-11-2026' && lock(hubTo).max === '30-09-2027' && startDate(hubTo) === '', 'numai ultima zi: se strânge doar sfârșitul, calendarul rămâne la luna de azi');
+  ok(lock(hubTo).min === AZI && lock(hubTo).max === TO && startDate(hubTo) === '', 'numai ultima zi: se strânge doar sfârșitul, calendarul rămâne la luna de azi');
   await cfg('01-05-2021', '30-09-2021');
   const hubPast = await get('/');
-  ok(lock(hubPast).min === '29-11-2026' && lock(hubPast).max === '31-12-2027' && startDate(hubPast) === '', 'sezon trecut: calendarul revine la normal, singur');
-  await cfg('01-05-2021', '30-09-2027');
+  ok(lock(hubPast).min === AZI && lock(hubPast).max === MAXB && startDate(hubPast) === '', 'sezon trecut: calendarul revine la normal, singur');
+  await cfg('01-05-2021', TO);
   const hubIn = await get('/');
-  ok(lock(hubIn).min === '29-11-2026' && lock(hubIn).max === '30-09-2027' && startDate(hubIn) === '', 'în sezon (prima zi trecută): începutul rămâne cel de azi al BRW, se strânge sfârșitul, fără startDate');
-  await cfg('01-12-2027', '01-03-2027');
+  ok(lock(hubIn).min === AZI && lock(hubIn).max === TO && startDate(hubIn) === '', 'în sezon (prima zi trecută): începutul rămâne cel de azi al BRW, se strânge sfârșitul, fără startDate');
+  await cfg(TO, FROM);
   const hubFlip = await get('/');
-  ok(lock(hubFlip).min === '29-11-2026' && lock(hubFlip).max === '31-12-2027', 'fereastră întoarsă (setată direct în baza de date): nu se aplică');
-  await cfg('01-05-2027', '30-09-2027');
+  ok(lock(hubFlip).min === AZI && lock(hubFlip).max === MAXB, 'fereastră întoarsă (pusă direct în baza de date): nu se aplică');
+  await cfg(plus(MAXB, 40), plus(MAXB, 200));
+  const hubAfter = await get('/');
+  ok(lock(hubAfter).min === AZI && lock(hubAfter).max === MAXB && startDate(hubAfter) === '', 'fereastră după limita BRW (trecerea în anul următor): calendarul nu se golește, rămâne cum îl dă BRW');
+  await cfg(FROM, TO);
 
   // ---------- setări ----------
   const SET = BASE + '/wp-admin/options-general.php?page=gi-integration';
@@ -101,25 +116,36 @@ const REAL_DIR_OK = (() => { try { return ['easepick.min.js', 'ova-brw-frontend.
   const fFrom = ap.locator('#gi-booking-from');
   const fTo = ap.locator('#gi-booking-to');
   ok((await fFrom.count()) === 1 && (await fTo.count()) === 1, 'Setări: rândul „Calendarul de căutare” are cele două câmpuri');
-  ok((await fFrom.inputValue()) === '01-05-2027' && (await fTo.inputValue()) === '30-09-2027', 'Setări: valorile salvate se văd în câmpuri');
+  ok((await fFrom.inputValue()) === FROM && (await fTo.inputValue()) === TO, 'Setări: valorile salvate se văd în câmpuri');
   const save = async () => { await Promise.all([ap.waitForURL(/settings-updated|page=gi-integration/), ap.click('#submit')]); await ap.goto(SET, { waitUntil: 'domcontentloaded' }); };
   await fFrom.fill('1.6.2027'); await fTo.fill('15/09/2027'); await save();
   const sv = await j('/?gi_test=c1101_cfg');
   ok(sv.from === '01-06-2027' && sv.to === '15-09-2027', 'salvare: datele scrise liber se păstrează ca zz-ll-aaaa (' + sv.from + ' → ' + sv.to + ')');
   await ap.locator('#gi-booking-from').fill('32-13-2027'); await save();
   const bad = await j('/?gi_test=c1101_cfg');
-  ok(bad.from === '', 'salvare: o dată care nu există se salvează goală (nu strică pagina)');
-  await ap.locator('#gi-booking-from').fill('01-05-2027'); await ap.locator('#gi-booking-to').fill('01-03-2027'); await save();
+  ok(bad.from === '01-06-2027' && bad.to === '15-09-2027', 'salvare: o dată care nu există NU schimbă nimic, rămân valorile de dinainte (' + bad.from + ' → ' + bad.to + ')');
+  await ap.locator('#gi-booking-from').fill('01-12-2027'); await ap.locator('#gi-booking-to').fill('01-03-2027'); await save();
   const flip = await j('/?gi_test=c1101_cfg');
-  ok(flip.from === '' && flip.to === '', 'salvare: ultima zi înaintea primei → fereastra se golește');
+  ok(flip.from === '01-06-2027' && flip.to === '15-09-2027', 'salvare: ultima zi înaintea primei → rămân valorile de dinainte (nu se pierde limita)');
+  await ap.locator('#gi-booking-from').fill('01-05-2027'); await ap.locator('#gi-booking-to').fill('abc'); await save();
+  const half = await j('/?gi_test=c1101_cfg');
+  ok(half.from === '01-06-2027' && half.to === '15-09-2027', 'salvare: o dată bună și una greșită → nu se salvează niciuna (rămân cele de dinainte)');
   await ap.locator('#gi-booking-from').fill('01-05-2027'); await ap.locator('#gi-booking-to').fill('30-09-2027'); await save();
   const back = await j('/?gi_test=c1101_cfg');
-  ok(back.from === '01-05-2027' && back.to === '30-09-2027', 'salvare: valorile bune revin');
+  ok(back.from === '01-05-2027' && back.to === '30-09-2027', 'salvare: valorile bune se salvează');
+  await ap.locator('#gi-booking-from').fill(''); await ap.locator('#gi-booking-to').fill(''); await save();
+  const empty = await j('/?gi_test=c1101_cfg');
+  ok(empty.from === '' && empty.to === '', 'salvare: câmpuri golite de tot = fără limită (alegerea proprietarei)');
+  await cfg(FROM, TO);
   // salvare parțială (alt formular care nu trimite câmpurile): nu se pierd
+  await ap.goto(SET, { waitUntil: 'domcontentloaded' });
   const nonce = await ap.locator('form[action="options.php"] input[name="_wpnonce"]').first().inputValue();
   const r = await ap.request.post(BASE + '/wp-admin/options.php', { form: { option_page: 'gi_integration_group', action: 'update', _wpnonce: nonce, 'gi_integration_options[light_pages]': '0' } });
   const part = await j('/?gi_test=c1101_cfg');
-  ok(part.from === '01-05-2027' && part.to === '30-09-2027', 'salvare parțială (fără câmpurile calendarului): datele se păstrează (' + r.status() + ')');
+  ok(part.from === FROM && part.to === TO, 'salvare parțială (fără câmpurile calendarului): datele se păstrează (' + r.status() + ')');
+  const r2 = await ap.request.post(BASE + '/wp-admin/options.php', { form: { option_page: 'gi_integration_group', action: 'update', _wpnonce: nonce, 'gi_integration_options[booking_from][]': 'x', 'gi_integration_options[light_pages]': '0' } });
+  const arr = await j('/?gi_test=c1101_cfg');
+  ok(arr.from === FROM && arr.to === TO, 'salvare cu un câmp trimis ca listă: fără eroare, datele se păstrează (' + r2.status() + ')');
 
   // ---------- pagini ușoare după șablon ----------
   await j('/?gi_test=c1101_glamping&mode=cod');
@@ -130,21 +156,20 @@ const REAL_DIR_OK = (() => { try { return ['easepick.min.js', 'ova-brw-frontend.
   ok(BRW.every((n) => !has(g1, n)), 'nivel 1, Glamping cu cod scurt BRW în textul vechi: fișierele BRW NU se mai încarcă (șablonul nu afișează textul)');
   ok(!has(g1, 'bootstrap') && !has(g1, 'elementor-frontend') && has(g1, 'control-alt-modul'), 'nivel 1, Glamping: tema veche și Elementor dispar, fișierul altui modul rămâne');
   const leftover = CORE_EXTRA.filter((n) => ids(g1, 'js').has(n));
-  ok(leftover.every((n) => n === 'jquery-ui-core' || n === 'jquery-ui-widget' || n === 'jquery-ui-mouse'), 'nivel 1, Glamping: scripturile din nucleu rămase degeaba dispar (rămân doar cele cerute de un script păstrat: ' + (leftover.join(', ') || 'niciunul') + ')');
-  ok(has(g1, 'jquery-ui-core'), 'nivel 1, Glamping: „control-needs-ui” cere jquery-ui-core, iar WordPress îl readuce ca dependență');
-  ok(has(g1, 'gi-one-page') || /assets\/css\/site\.css/.test(g1), 'nivel 1, Glamping: CSS-ul nostru rămâne');
+  ok(leftover.length === 1 && leftover[0] === 'jquery-ui-core', 'nivel 1, Glamping: din scripturile din nucleu rămâne exact jquery-ui-core, cerut de un script păstrat (' + (leftover.join(', ') || 'niciunul') + ')');
+  ok(/assets\/css\/site\.css/.test(g1), 'nivel 1, Glamping: CSS-ul nostru rămâne');
   const s1 = await get(pagini.simpla);
-  ok(CORE_EXTRA.filter((n) => ids(s1, 'js').has(n) && n !== 'jquery-ui-core' && n !== 'jquery-ui-widget' && n !== 'jquery-ui-mouse').length === 0, 'nivel 1, pagina simplă fără formular: fără scripturile din nucleu rămase degeaba');
+  ok(CORE_EXTRA.filter((n) => ids(s1, 'js').has(n)).join(',') === 'jquery-ui-core', 'nivel 1, pagina simplă fără coduri scurte: fără scripturile din nucleu rămase degeaba (rămâne doar jquery-ui-core, cerut)');
   const c1 = await get(pagini.cautare);
   ok(BRW.every((n) => has(c1, n)) && ['jquery-ui-autocomplete', 'masonry', 'imagesloaded'].every((n) => ids(c1, 'js').has(n)), 'nivel 1, pagina cu [gradina_ielelor_booking]: BRW și scripturile din nucleu rămân');
   const bq = await get((await j('/?gi_test=c1100_pagini')).brw.replace(BASE, ''));
-  ok(BRW.every((n) => has(bq, n)), 'nivel 1, pagina simplă cu [ovabrw_search] în text: BRW rămâne (șablonul afișează textul)');
+  ok(BRW.every((n) => has(bq, n)) && ids(bq, 'js').has('jquery-ui-autocomplete'), 'nivel 1, pagina simplă cu [ovabrw_search] în text: BRW și scripturile din nucleu rămân (șablonul afișează textul)');
   const hub1 = await get('/');
   ok(BRW.every((n) => has(hub1, n)) && has(hub1, 'bootstrap'), 'nivel 1, prima pagină: neatinsă');
   await setLevel(2);
   const hub2 = await get('/');
   ok(BRW.every((n) => has(hub2, n)) && !has(hub2, 'bootstrap') && !has(hub2, 'elementor-frontend') && ['jquery-ui-autocomplete', 'masonry'].every((n) => ids(hub2, 'js').has(n)), 'nivel 2, prima pagină: BRW și scripturile lui rămân, tema veche și Elementor dispar');
-  ok((lock(hub2) || {}).min === '01-05-2027', 'nivel 2, prima pagină: și calendarul de căutare e limitat la sezon');
+  ok((lock(hub2) || {}).min === FROM, 'nivel 2, prima pagină: și calendarul de căutare e limitat la sezon');
   const g2 = await get('/glamping/');
   ok(BRW.every((n) => !has(g2, n)), 'nivel 2, Glamping: fără BRW');
 
@@ -164,60 +189,76 @@ const REAL_DIR_OK = (() => { try { return ['easepick.min.js', 'ova-brw-frontend.
   }
 
   // ---------- calendarul REAL (opțional) ----------
-  if (REAL_DIR_OK) {
-    await j('/?gi_test=c1101_cfg&from=01-05-2027&to=30-09-2027');
+  const NAMES = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+  const base = D(plus(AZI, 60));
+  const RF = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1));        // prima zi a unei luni de peste ~2 luni
+  const RT = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 4, 0));    // ultima zi a lunii a patra (3 luni întregi în fereastră)
+  if (REAL_DIR_OK && RT.getUTCFullYear() <= 2027 && RF.getUTCFullYear() >= 2026) { // lista de ani din setările BRW copiate de pe live: 2026–2027
+    await j('/?gi_test=c1101_cfg&from=' + F(RF) + '&to=' + F(RT));
     await setLevel(0);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     // fișierele de probă (tema veche, Elementor...) nu există și fiecare 404 ar rula WordPress întreg: le oprim; la fel adresele de pe live (stilurile calendarului)
-    await p.route('**/*', (route) => { const u = route.request().url(); return (!u.startsWith(BASE + '/') || /\/wp-content\/(themes\/giw|plugins\/(elementor|elementor-pro|hoteller-elementor|advanced-coupons-for-woocommerce-free|s4p_ova-brw20|alt-modul|duracelltomi-google-tag-manager)\/|uploads\/)/.test(u)) ? route.abort() : route.continue(); });
-    await p.goto(BASE + '/?gi_real=1', { waitUntil: 'domcontentloaded' });
-    await p.waitForTimeout(3500); // stilurile calendarului se cer de pe live (adresele din setările BRW): nu așteptăm „load”
-    const pt = await p.evaluate(() => { const i = document.querySelector('input[name="pickup_date"]'); i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    await p.waitForTimeout(400); await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(1500);
+    const realCss = fs.existsSync(process.env.GI_REAL_DIR + '/easepick.min.css') ? fs.readFileSync(process.env.GI_REAL_DIR + '/easepick.min.css', 'utf8') : null; // stilul calendarului (opțional): fără el zilele se așază una sub alta și clicurile nu nimeresc
+    await p.route('**/*', (route) => { const u = route.request().url(); if (realCss && /easepick\.min\.css/.test(u)) { return route.fulfill({ contentType: 'text/css', body: realCss }); } return (!u.startsWith(BASE + '/') || /\/wp-content\/(themes\/giw|plugins\/(elementor|elementor-pro|hoteller-elementor|advanced-coupons-for-woocommerce-free|s4p_ova-brw20|alt-modul|duracelltomi-google-tag-manager)\/|uploads\/)/.test(u)) ? route.abort() : route.continue(); });
+    const open = async () => {
+      await p.goto(BASE + '/?gi_real=1', { waitUntil: 'domcontentloaded' });
+      await p.waitForTimeout(3500); // stilurile calendarului se cer de pe live: nu așteptăm „load”
+      const pt = await p.evaluate(() => { const i = document.querySelector('input[name="pickup_date"]'); i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await p.waitForTimeout(400); await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(1500);
+    };
     const view = () => p.evaluate(() => { const w = [...document.querySelectorAll('.easepick-wrapper')].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.easepick-container.show')); if (!w) { return null; } const sr = w.shadowRoot;
       const days = [...sr.querySelectorAll('.day')].filter((d) => d.dataset.time);
       const bad = (d) => /(locked|not-available|disabled-day|booked-day)/.test(d.className);
       return { luni: [...sr.querySelectorAll('select')].filter((s) => s.options.length === 12).map((s) => s.options[s.selectedIndex].text), libere: days.filter((d) => !bad(d)).map((d) => new Date(+d.dataset.time).toISOString().slice(0, 10)), n: days.length }; });
-    const v = await view();
-    ok(v && v.luni[0] === 'mai', 'calendarul REAL se deschide la mai 2027, nu la luna de azi (' + (v ? v.luni.join(', ') : 'nu s-a deschis') + ')');
-    ok(v && v.libere[0] === '2027-05-01' && v.libere.every((d) => d >= '2027-05-01' && d <= '2027-09-30'), 'calendarul REAL: prima zi liberă e 1 mai 2027 și nicio zi liberă în afara sezonului');
-    if (SHOTS) { await p.screenshot({ path: SHOTS + '/calendar-real-sezon.png' }); }
-    // octombrie 2027: blocat; aprilie 2027: blocat
     const go = async (y, m) => p.evaluate(async ([y, m]) => { const w = [...document.querySelectorAll('.easepick-wrapper')].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.easepick-container.show')); const sr = w.shadowRoot;
       const ys = [...sr.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === String(y))); if (ys.value !== String(y)) { ys.value = String(y); ys.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 350)); }
       const ms = [...sr.querySelectorAll('select')].find((s) => s.options.length === 12); ms.selectedIndex = m; ms.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 450)); }, [y, m]);
-    await go(2027, 9); const oct = await view();
-    ok(oct && oct.libere.filter((d) => d.startsWith('2027-10')).length === 0, 'calendarul REAL: octombrie 2027 e blocat întreg');
-    await go(2027, 3); const apr = await view();
-    ok(apr && apr.libere.filter((d) => d.startsWith('2027-04')).length === 0, 'calendarul REAL: aprilie 2027 e blocat întreg');
-    await go(2027, 8); const sep = await view();
-    ok(sep && sep.libere.filter((d) => d.startsWith('2027-09')).length === 30, 'calendarul REAL: septembrie 2027 e liber (30 de zile)');
+    await open();
+    const v = await view();
+    ok(v && v.luni[0] === NAMES[RF.getUTCMonth()], 'calendarul REAL se deschide la prima lună a ferestrei (' + NAMES[RF.getUTCMonth()] + '), nu la luna de azi (' + (v ? v.luni.join(', ') : 'nu s-a deschis') + ')');
+    ok(v && v.libere[0] === ISO(F(RF)) && v.libere.every((d) => d >= ISO(F(RF)) && d <= ISO(F(RT))), 'calendarul REAL: prima zi liberă e ' + F(RF) + ' și nicio zi liberă în afara ferestrei');
+    ok(await p.evaluate(() => document.querySelector('input[name="pickup_date"]').value === '' && document.querySelector('input[name="dropoff_date"]').value === ''), 'calendarul REAL: câmpurile de dată rămân goale (startDate mută doar vederea, nu alege nicio zi)');
+    if (SHOTS) { await p.screenshot({ path: SHOTS + '/calendar-real-sezon.png' }); }
+    const monthOf = (dt, k) => new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + k, 1));
+    const before = monthOf(RF, -1); const inside = monthOf(RF, 1); const after = monthOf(RT, 1);
+    await go(before.getUTCFullYear(), before.getUTCMonth()); const vb = await view();
+    ok(vb && vb.libere.filter((d) => d.startsWith(before.toISOString().slice(0, 7))).length === 0, 'calendarul REAL: luna dinaintea ferestrei e blocată întreagă');
+    await go(inside.getUTCFullYear(), inside.getUTCMonth()); const vi = await view();
+    ok(vi && vi.libere.filter((d) => d.startsWith(inside.toISOString().slice(0, 7))).length === new Date(Date.UTC(inside.getUTCFullYear(), inside.getUTCMonth() + 1, 0)).getUTCDate(), 'calendarul REAL: o lună din mijlocul ferestrei e liberă întreagă');
+    if (after.getUTCFullYear() <= 2027) { await go(after.getUTCFullYear(), after.getUTCMonth()); const va = await view(); ok(va && va.libere.filter((d) => d.startsWith(after.toISOString().slice(0, 7))).length === 0, 'calendarul REAL: luna de după fereastră e blocată întreagă'); }
     ok(errs.filter((e) => !/ttq|fbq|gtag|google/i.test(e)).length === 0, 'calendarul REAL: fără erori JavaScript' + (errs.length ? ' (' + errs[0] + ')' : ''));
-    // fără limitele noastre: calendarul real se deschide la luna de azi
+    // alegerea a două zile umple câmpurile (calendarul real, nu doar setările)
+    await open(); // se deschide singur la prima lună a ferestrei
+    const pts = await p.evaluate(() => { const w = [...document.querySelectorAll('.easepick-wrapper')].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.easepick-container.show')); const sr = w.shadowRoot;
+      const days = [...sr.querySelectorAll('.day')].filter((d) => d.dataset.time && !/(locked|not-available|disabled-day|booked-day)/.test(d.className)); if (days.length < 3) { return null; }
+      const c = (d) => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      return [c(days[0]), c(days[2])]; });
+    if (pts) { await p.mouse.click(pts[0].x, pts[0].y); await p.waitForTimeout(500); await p.mouse.click(pts[1].x, pts[1].y); await p.waitForTimeout(800); }
+    const picked = pts ? await p.evaluate(() => ({ a: document.querySelector('input[name="pickup_date"]').value, b: document.querySelector('input[name="dropoff_date"]').value })) : null;
+    ok(picked && picked.a === F(RF) && /^\d{2}-\d{2}-\d{4}$/.test(picked.b), 'calendarul REAL: alegerea a două zile umple câmpurile (' + (picked ? picked.a + ' → ' + picked.b : 'nimic') + ')');
+    // fără limitele noastre: calendarul real se deschide cum făcea BRW (luna de azi)
     await j('/?gi_test=c1101_cfg&from=&to=');
-    await p.goto(BASE + '/?gi_real=1', { waitUntil: 'domcontentloaded' });
-    await p.waitForTimeout(3500); // stilurile calendarului se cer de pe live (adresele din setările BRW): nu așteptăm „load”
-    const pt2 = await p.evaluate(() => { const i = document.querySelector('input[name="pickup_date"]'); i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    await p.waitForTimeout(400); await p.mouse.click(pt2.x, pt2.y); await p.waitForTimeout(1500);
+    await open();
     const v2 = await view();
-    ok(v2 && v2.luni[0] !== 'mai', 'calendarul REAL, fără limitele noastre: se deschide cum făcea BRW (luna de azi: ' + (v2 ? v2.luni.join(', ') : '?') + ')');
+    ok(v2 && v2.luni[0] === NAMES[D(AZI).getUTCMonth()], 'calendarul REAL, fără limitele noastre: se deschide cum făcea BRW (luna de azi: ' + (v2 ? v2.luni.join(', ') : '?') + ')');
     await ctx.close();
   } else {
-    console.log('[omis]   calendarul REAL (fișierele BRW de pe live nu sunt în mu-plugins/gi-real-brw/; setează și GI_REAL_DIR)');
+    skipped++;
+    console.log('[omis]   calendarul REAL (fișierele BRW de pe live nu sunt în mu-plugins/gi-real-brw/ sau data de azi e în afara anilor 2026–2027; setează GI_REAL_DIR)');
   }
 
   // ---------- la sfârșit: valorile implicite ----------
   await j('/?gi_test=c1101_glamping&mode=reset');
-  await j('/?gi_test=c1101_cfg&n=reset');
+  await j('/?gi_test=c1101_cfg&n=reset&extra=0');
   await j('/?gi_test=c1100_nivel&n=reset');
   const fin = await j('/?gi_test=c1101_cfg');
   ok(fin.from === '01-05-2027' && fin.to === '30-09-2027', 'la sfârșit: valorile implicite ale calendarului');
   const phpNow = logLines();
   ok(phpNow === phpBefore, 'erori PHP: ' + (phpNow - phpBefore) + ' linii noi în jurnal');
   await browser.close();
-  console.log(failures ? '\n' + failures + ' verificări au picat.' : '\nToate verificările au trecut.');
+  console.log(failures ? '\n' + failures + ' verificări au picat.' : '\nToate verificările rulate au trecut' + (skipped ? ' (' + skipped + ' parte omisă, vezi „[omis]”).' : '.'));
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

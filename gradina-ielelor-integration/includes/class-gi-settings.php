@@ -30,18 +30,27 @@ final class GI_Settings {
         $previous_options = get_option('gi_integration_options', array());
         $light = isset($input['light_pages']) ? (int) $input['light_pages'] : (isset($previous_options['light_pages']) ? (int) $previous_options['light_pages'] : (int) $defaults['light_pages']); // o salvare fără câmp păstrează valoarea aleasă
         $output['light_pages'] = max(0, min(2, $light));
-        // Fereastra calendarului de căutare (prima pagină): două date zz-ll-aaaa; o dată greșită sau o fereastră întoarsă se salvează goală.
-        $window = GI_Booking_Window::sanitize(
-            isset($input['booking_from']) ? (string) wp_unslash($input['booking_from']) : (isset($previous_options['booking_from']) ? (string) $previous_options['booking_from'] : (string) $defaults['booking_from']),
-            isset($input['booking_to']) ? (string) wp_unslash($input['booking_to']) : (isset($previous_options['booking_to']) ? (string) $previous_options['booking_to'] : (string) $defaults['booking_to'])
-        );
+        // Fereastra calendarului de căutare (prima pagină): două date zz-ll-aaaa. O dată greșită sau o fereastră întoarsă NU se salvează: rămân valorile de dinainte (și un mesaj);
+        // câmpuri golite de tot = fără limită (alegerea proprietarei).
+        $kept_from = isset($previous_options['booking_from']) ? (string) $previous_options['booking_from'] : (string) $defaults['booking_from'];
+        $kept_to = isset($previous_options['booking_to']) ? (string) $previous_options['booking_to'] : (string) $defaults['booking_to'];
+        $raw_from = isset($input['booking_from']) && is_string($input['booking_from']) ? trim(wp_unslash($input['booking_from'])) : null;
+        $raw_to = isset($input['booking_to']) && is_string($input['booking_to']) ? trim(wp_unslash($input['booking_to'])) : null;
+        if (null === $raw_from && null === $raw_to) {
+            $window = array('from' => GI_Booking_Window::normalize($kept_from), 'to' => GI_Booking_Window::normalize($kept_to)); // salvare dintr-un alt formular: nu se schimbă nimic
+        } else {
+            $raw_from = null === $raw_from ? $kept_from : $raw_from;
+            $raw_to = null === $raw_to ? $kept_to : $raw_to;
+            $window = GI_Booking_Window::sanitize($raw_from, $raw_to);
+            $unreadable = ('' !== $raw_from && '' === GI_Booking_Window::normalize($raw_from)) || ('' !== $raw_to && '' === GI_Booking_Window::normalize($raw_to));
+            $flipped = '' !== $raw_from && '' !== $raw_to && '' === $window['from'] && '' === $window['to'] && !$unreadable;
+            if ($unreadable || $flipped) {
+                $window = array('from' => GI_Booking_Window::normalize($kept_from), 'to' => GI_Booking_Window::normalize($kept_to));
+                add_settings_error('gi_integration_options', 'gi_booking_window', 'Datele calendarului de căutare nu au fost schimbate: scrie-le ca zz-ll-aaaa (de exemplu 01-05-2027), iar ultima zi să nu fie înaintea primei. Au rămas valorile de dinainte.', 'warning');
+            }
+        }
         $output['booking_from'] = $window['from'];
         $output['booking_to'] = $window['to'];
-        $raw_from = isset($input['booking_from']) ? trim((string) wp_unslash($input['booking_from'])) : '';
-        $raw_to = isset($input['booking_to']) ? trim((string) wp_unslash($input['booking_to'])) : '';
-        if (('' !== $raw_from && '' === $window['from']) || ('' !== $raw_to && '' === $window['to'])) {
-            add_settings_error('gi_integration_options', 'gi_booking_window', 'Datele calendarului de căutare nu au fost salvate: scrie-le ca zz-ll-aaaa (de exemplu 01-05-2027), iar ultima zi să nu fie înaintea primei.', 'warning');
-        }
         $output['onsite_surcharge_enabled'] = empty($input['onsite_surcharge_enabled']) ? 0 : 1;
         $output['roi_required'] = empty($input['roi_required']) ? 0 : 1;
         $roi_version = isset($input['roi_version']) ? mb_substr(sanitize_text_field(wp_unslash($input['roi_version'])), 0, 60) : '';

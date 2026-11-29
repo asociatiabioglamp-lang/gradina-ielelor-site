@@ -12,7 +12,7 @@
  * Ce NU se atinge: paginile WooCommerce (magazin, produs, coș, plată, cont), paginile vechi făcute cu Elementor, Zona echipei, administrarea.
  *
  * 1.10.1: decizia „are formular de rezervare / blocuri WooCommerce” se ia după șablon (numai content-page.php și point-page.php afișează textul din WordPress), nu după textul vechi al paginii;
- * dispar și scripturile din nucleu rămase degeaba (jquery-ui-*, masonry, imagesloaded, wp-a11y) pe paginile fără formular.
+ * dispar și scripturile din nucleu rămase degeaba (jquery-ui-*, masonry, imagesloaded, wp-a11y) pe paginile fără formular și fără coduri scurte în text.
  *
  * Nivelul din Setări → Grădina Ielelor → „Pagini ușoare”: 0 = oprit (cum era), 1 = toate paginile noi, în afară de prima pagină (implicit; prima pagină are formularul
  * de rezervare real), 2 = și prima pagină (BRW rămâne, se scot restul). Orice schimbare e activă imediat (nu există memorie de pagină).
@@ -93,6 +93,12 @@ final class GI_Light {
         return $post ? (string) $post->post_content : '';
     }
 
+    /** Textul paginii (la șabloanele care îl afișează) are coduri scurte? Atunci nu scoatem scripturile din nucleu: un cod scurt (dată, galerie, glisor) le poate cere singur. */
+    private static function content_has_shortcode() {
+        $content = self::content();
+        return '' !== $content && 1 === preg_match('~\[[a-z][a-z0-9_-]*[\s\]/]~i', $content);
+    }
+
     private static function needs_booking() {
         if (self::is_hub()) {
             return true;
@@ -162,8 +168,9 @@ final class GI_Light {
 
         // Scripturi din nucleul WordPress puse în coadă direct de tema veche și de alte module (căutare cu completare automată, glisor de preț, zidărie de poze), nefolosite pe paginile noastre.
         // Dacă altceva rămas în pagină are nevoie de unul dintre ele, WordPress îl readuce singur ca dependență.
-        $core_extra = $keep_booking ? array() : array('jquery-ui-core', 'jquery-ui-widget', 'jquery-ui-mouse', 'jquery-ui-position', 'jquery-ui-menu', 'jquery-ui-autocomplete', 'jquery-ui-slider', 'jquery-ui-datepicker', 'jquery-touch-punch', 'masonry', 'imagesloaded', 'wp-a11y');
+        $core_extra = ($keep_booking || self::content_has_shortcode()) ? array() : array('jquery-ui-core', 'jquery-ui-widget', 'jquery-ui-mouse', 'jquery-ui-position', 'jquery-ui-menu', 'jquery-ui-autocomplete', 'jquery-ui-slider', 'jquery-ui-datepicker', 'jquery-touch-punch', 'masonry', 'imagesloaded', 'wp-a11y');
         $core_extra = apply_filters('gi_light_drop_core_scripts', $core_extra, $keep_booking);
+        $core_extra = is_array($core_extra) ? $core_extra : array();
 
         $styles = wp_styles();
         foreach ((array) $styles->queue as $handle) {

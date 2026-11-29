@@ -11,6 +11,8 @@
  * (`startDate`, cum îl folosește și scriptul BRW). Nu se atinge nimic altceva: căutarea, prețurile, disponibilitatea, coșul și plata rămân ale BRW, iar blocarea reală a perioadelor
  * rămâne în fiecare produs. Limitele BRW nu se lărgesc niciodată (rămâne cea mai strânsă dintre ele și ale noastre).
  *
+ * Cu memorie de pagină (LiteSpeed Cache): la schimbarea datelor din Setări prima pagină se șterge din memorie; după sfârșitul sezonului ea își revine singură doar când expiră memoria.
+ *
  * Fără limită când: ambele câmpuri sunt goale; ultima zi a trecut deja (calendarul revine singur la normal după sezon); fereastra e întoarsă (ultima zi înaintea primei).
  */
 if (!defined('ABSPATH')) {
@@ -22,11 +24,24 @@ final class GI_Booking_Window {
 
     public static function init() {
         add_filter('template_include', array(__CLASS__, 'detect'), 100001);
+        // Cu memorie de pagină (LiteSpeed Cache), prima pagină păstrează calendarul vechi până expiră: la schimbarea datelor se șterge din memorie.
+        add_action('update_option_gi_integration_options', array(__CLASS__, 'purge_cache'), 10, 2);
+    }
+
+    public static function purge_cache($old, $new) {
+        $old = is_array($old) ? $old : array();
+        $new = is_array($new) ? $new : array();
+        foreach (array('booking_from', 'booking_to') as $key) {
+            if ((isset($old[$key]) ? $old[$key] : '') !== (isset($new[$key]) ? $new[$key] : '')) {
+                do_action('litespeed_purge_url', home_url('/')); // fără LiteSpeed Cache nu se întâmplă nimic
+                return;
+            }
+        }
     }
 
     /** O dată zz-ll-aaaa (se acceptă și „.” sau „/” între părți) → 'zz-ll-aaaa' cu zerouri, sau '' dacă nu e o dată adevărată. */
     public static function normalize($value) {
-        $value = trim((string) $value);
+        $value = is_string($value) ? trim($value) : '';
         if ('' === $value || !preg_match('~^(\d{1,2})[-./](\d{1,2})[-./](\d{4})$~', $value, $m)) {
             return '';
         }
@@ -99,8 +114,22 @@ final class GI_Booking_Window {
         return (function_exists('gi_is_one_page') && gi_is_one_page()) || (function_exists('gi_has_booking_shortcode') && gi_has_booking_shortcode());
     }
 
+    /** O dată din setările BRW (numai „zz-ll-aaaa”, cu cratime): '' dacă BRW nu pune nicio limită, null dacă ce pune nu se poate citi. */
+    private static function brw_date($value) {
+        if ('' === $value) {
+            return '';
+        }
+        if (!preg_match('~^\d{2}-\d{2}-\d{4}$~', $value)) {
+            return null;
+        }
+        $d = self::normalize($value);
+        return '' === $d ? null : $d;
+    }
+
     /**
      * Strânge limitele din `"LockPlugin":{"minDate":"zz-ll-aaaa","maxDate":"zz-ll-aaaa"` și, dacă prima zi e în viitor, pune-o ca `"startDate"` (locul unde se deschide calendarul).
+     * Se aplică la fiecare obiect de setări din pagină. Un obiect rămâne neatins dacă BRW nu folosește formatul „d-m-Y” sau dacă limitele lui nu se pot citi (nu riscăm să le înlocuim
+     * cu altceva), sau dacă din strângere ar ieși un calendar gol (prima zi după ultima, de exemplu la trecerea în anul următor).
      * Funcție pură (fără WordPress), ca să poată fi încercată singură.
      */
     public static function rewrite($html, $from, $to, $today) {
@@ -108,31 +137,46 @@ final class GI_Booking_Window {
             return $html;
         }
         $pattern = '~"LockPlugin":\{"minDate":"([^"]*)","maxDate":"([^"]*)"~';
-        if (!preg_match($pattern, $html, $m, PREG_OFFSET_CAPTURE)) {
-            return $html;
-        }
-        $brw_min = self::normalize($m[1][0]);
-        $brw_max = self::normalize($m[2][0]);
-        $new_min = $brw_min;
-        $new_max = $brw_max;
-        if ('' !== $from && ('' === $brw_min || self::ts($from) > self::ts($brw_min))) {
-            $new_min = $from;
-        }
-        if ('' !== $to && ('' === $brw_max || self::ts($to) < self::ts($brw_max))) {
-            $new_max = $to;
-        }
-        $replacement = '"LockPlugin":{"minDate":"' . $new_min . '","maxDate":"' . $new_max . '"';
-        $start = $m[0][1];
-        $end = $start + strlen($m[0][0]);
-        $tail = substr($html, $end);
-        // Calendarul se deschide la prima zi, nu la luna de azi (BRW face `gotoDate(startDate)` la pornire); numai dacă prima zi e în viitor și locul e liber.
-        if ('' !== $from && self::ts($from) > self::ts($today)) {
-            $limit = substr($tail, 0, 6000);
-            $pos = strpos($limit, '"startDate":""');
-            if (false !== $pos) {
-                $tail = substr($tail, 0, $pos) . '"startDate":"' . $from . '"' . substr($tail, $pos + strlen('"startDate":""'));
+        $offset = 0;
+        $guard = 0;
+        while ($guard++ < 20 && preg_match($pattern, $html, $m, PREG_OFFSET_CAPTURE, $offset)) {
+            $start = $m[0][1];
+            $end = $start + strlen($m[0][0]);
+            $offset = $end;
+            $brw_min = self::brw_date($m[1][0]);
+            $brw_max = self::brw_date($m[2][0]);
+            if (null === $brw_min || null === $brw_max) {
+                continue; // format necunoscut: nu atingem
             }
+            // formatul datelor din același obiect (scris de BRW înainte de LockPlugin): dacă e altul decât d-m-Y, nu atingem
+            $before = substr($html, max(0, $start - 4000), min(4000, $start));
+            if (preg_match_all('~"format":"([^"]*)"~', $before, $fm) && 'd-m-Y' !== end($fm[1])) {
+                continue;
+            }
+            $new_min = $brw_min;
+            $new_max = $brw_max;
+            if ('' !== $from && ('' === $brw_min || self::ts($from) > self::ts($brw_min))) {
+                $new_min = $from;
+            }
+            if ('' !== $to && ('' === $brw_max || self::ts($to) < self::ts($brw_max))) {
+                $new_max = $to;
+            }
+            if ('' !== $new_min && '' !== $new_max && self::ts($new_min) > self::ts($new_max)) {
+                continue; // calendar gol: nu atingem
+            }
+            $replacement = '"LockPlugin":{"minDate":"' . $new_min . '","maxDate":"' . $new_max . '"';
+            $tail = substr($html, $end);
+            // Calendarul se deschide la prima zi, nu la luna de azi (BRW face `gotoDate(startDate)` la pornire); numai dacă prima zi e în viitor și locul e liber.
+            if ('' !== $from && self::ts($from) > self::ts($today) && '' !== $new_min) {
+                $limit = substr($tail, 0, 6000);
+                $pos = strpos($limit, '"startDate":""');
+                if (false !== $pos) {
+                    $tail = substr($tail, 0, $pos) . '"startDate":"' . $new_min . '"' . substr($tail, $pos + strlen('"startDate":""'));
+                }
+            }
+            $html = substr($html, 0, $start) . $replacement . $tail;
+            $offset = $start + strlen($replacement);
         }
-        return substr($html, 0, $start) . $replacement . $tail;
+        return $html;
     }
 }

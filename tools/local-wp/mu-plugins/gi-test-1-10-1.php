@@ -2,7 +2,8 @@
 /**
  * NUMAI LOCAL, niciodată pe staging sau live.
  * Pentru test-1-10-1.js (1.10.1: calendarul de căutare limitat la sezon; pagini ușoare după șablon). Se folosește împreună cu gi-test-1-10-0.php (fișierele de probă ale temei, Elementor, BRW...).
- *  - /?gi_test=c1101_cfg&from=zz-ll-aaaa&to=zz-ll-aaaa → pune fereastra calendarului (fără from/to: numai citește; `reset` = valorile implicite)
+ *  - /?gi_test=c1101_cfg&from=zz-ll-aaaa&to=zz-ll-aaaa → pune fereastra calendarului (fără from/to: numai citește; `n=reset` = valorile implicite); `extra=1|0` pornește/oprește fișierele de probă ale acestui test
+ *    (setările calendarului BRW și scripturile din nucleu) ca să nu atingă testul 1.10.0
  *  - /?gi_test=c1101_glamping&mode=cod|reset → pune în textul vechi al paginii Glamping un cod scurt BRW (ca pe live) sau îl scoate
  *  - /?gi_test=c1101_pagini → creează (o singură dată) pagina cu [gradina_ielelor_booking] și pagina simplă; întoarce adresele
  * Pe orice pagină cu BRW pus în coadă, setările calendarului sunt cele de pe live (gi-test-1-10-1-datepicker.js, copiate pe 29.11.2026).
@@ -29,7 +30,14 @@ function gi_test_1101_real() {
 }
 
 // Setările calendarului BRW, ca la un wp_localize_script al scriptului BRW (apar în pagină ca <script id="ovabrw-frontend-js-extra">).
+function gi_test_1101_on() {
+    return (bool) get_option('gi_test_1101_extra'); // pus de test-1-10-1.js (c1101_cfg&extra=1), scos la sfârșit
+}
+
 add_action('wp_enqueue_scripts', function () {
+    if (!gi_test_1101_on()) {
+        return;
+    }
     $scripts = wp_scripts();
     if (gi_test_1101_real()) {
         $base = content_url('/mu-plugins/gi-real-brw/');
@@ -39,12 +47,18 @@ add_action('wp_enqueue_scripts', function () {
         return;
     }
     if (isset($scripts->registered['ovabrw-frontend'])) {
-        $scripts->add_data('ovabrw-frontend', 'data', file_get_contents(__DIR__ . '/gi-test-1-10-1-datepicker.js'));
+        // Ca la BRW: minDate = azi, maxDate = peste ~13 luni; să nu depindă testul de ziua în care rulează.
+        $data = file_get_contents(__DIR__ . '/gi-test-1-10-1-datepicker.js');
+        $data = preg_replace('~"minDate":"[^"]*","maxDate":"[^"]*"~', '"minDate":"' . wp_date('d-m-Y') . '","maxDate":"' . wp_date('d-m-Y', time() + 400 * DAY_IN_SECONDS) . '"', $data, 1);
+        $scripts->add_data('ovabrw-frontend', 'data', $data);
     }
 }, 7);
 
 // scripturi din nucleu rămase degeaba (ca pe live: le pun în coadă tema veche și alte module) și un script al altui modul care CERE jquery-ui-core
 add_action('wp_enqueue_scripts', function () {
+    if (!gi_test_1101_on()) {
+        return;
+    }
     foreach (array('jquery-ui-autocomplete', 'jquery-ui-slider', 'jquery-ui-datepicker', 'masonry', 'imagesloaded', 'wp-a11y') as $handle) {
         wp_enqueue_script($handle);
     }
@@ -58,6 +72,13 @@ add_action('init', function () {
     }
     header('Content-Type: application/json');
     if ('c1101_cfg' === $t) {
+        if (isset($_GET['extra'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ('1' === $_GET['extra']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                update_option('gi_test_1101_extra', 1);
+            } else {
+                delete_option('gi_test_1101_extra');
+            }
+        }
         $o = (array) get_option('gi_integration_options', array());
         if (isset($_GET['n']) && 'reset' === $_GET['n']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
             unset($o['booking_from'], $o['booking_to']);
@@ -68,7 +89,7 @@ add_action('init', function () {
             update_option('gi_integration_options', $o);
         }
         $w = gi_options();
-        echo wp_json_encode(array('from' => $w['booking_from'], 'to' => $w['booking_to'], 'azi' => wp_date('d-m-Y')));
+        echo wp_json_encode(array('from' => $w['booking_from'], 'to' => $w['booking_to'], 'azi' => wp_date('d-m-Y'), 'max' => wp_date('d-m-Y', time() + 400 * DAY_IN_SECONDS)));
         exit;
     }
     if ('c1101_glamping' === $t) {
