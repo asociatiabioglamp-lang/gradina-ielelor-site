@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,10 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.10.1 =
+* Calendarul de căutare de pe prima pagină („Caută disponibilitatea”) se limitează la sezon: din Setări → Grădina Ielelor → „Calendarul de căutare” se scriu prima și ultima zi (implicit 01-05-2027 și 30-09-2027). Calendarul nu mai lasă să alegi zile din iarnă și se deschide direct la prima zi. Până acum arăta toate cele 4 produse, cu preț, și pentru ianuarie; pagina produsului refuza apoi rezervarea. Disponibilitatea, prețurile, coșul și plata rămân ale BRW, iar blocarea perioadelor rămâne în fiecare produs. Limitele BRW nu se lărgesc niciodată. După sfârșitul sezonului calendarul revine singur la normal.
+* Pagini ușoare: decizia „are formular de rezervare” se ia după șablonul paginii, nu după textul vechi din WordPress. Paginile Glamping și Camping nu mai țin încărcate ~22 de fișiere ale formularului BRW (au text vechi cu coduri scurte BRW, pe care șablonul nu le afișează). Dispar și scripturile din nucleul WordPress rămase degeaba pe paginile fără formular (jquery-ui, masonry, imagesloaded, wp-a11y).
 
 = 1.10.0 =
 * Pagini ușoare (viteză): pe paginile făcute cu template-urile pluginului (oferte, Despre noi, Contact, Galerie, Harta, locurile din Grădină) nu se mai încarcă fișierele temei vechi (`giw`, WoodMart, Bootstrap), ale Elementor și Elementor Pro, ale `hoteller-elementor`, ale cuponelor (`advanced-coupons`), cele trei fonturi Google ale altor module și, unde pagina nu are formularul de rezervare, fișierele BRW; nici fișierele WooCommerce de coș și plată. Măsurat pe live (21.11.2026): ~140 de cereri pe pagină, primul conținut la ~6 s. Setări → Grădina Ielelor → „Pagini ușoare”: 0 oprit (implicit: la instalare nu se schimbă nimic), 1 fără prima pagină, 2 și prima pagină. Nu se ating: paginile WooCommerce, paginile vechi, Zona echipei.

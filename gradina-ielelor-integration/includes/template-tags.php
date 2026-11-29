@@ -22,6 +22,10 @@ function gi_default_options() {
         'roi_version' => '15.11.2026', // textul regulamentului s-a schimbat la 15.11.2026 (voucherul nu se folosește parțial)
         // Pagini ușoare (1.10.0): 0 = oprit (implicit, ca să nu se schimbe nimic la instalare; se pornește din Setări după verificare); 1 = paginile noi, fără prima pagină; 2 = și prima pagină. Vezi includes/class-gi-light.php.
         'light_pages' => 0,
+        // Calendarul de căutare de pe prima pagină (1.10.1): prima și ultima zi la care se poate alege o dată (zz-ll-aaaa; gol = fără limită, rămâne ce dă BRW).
+        // Doar pentru afișare: blocarea reală a perioadelor rămâne la BRW (intervalele indisponibile din fiecare produs).
+        'booking_from' => '01-05-2027',
+        'booking_to' => '30-09-2027',
         // Sezonul afișat pe paginile ofertelor (text liber; gol = nu se afișează).
         'season_bungalow' => '1 mai – 30 septembrie',
         'season_glamping' => '1 mai – 30 septembrie',

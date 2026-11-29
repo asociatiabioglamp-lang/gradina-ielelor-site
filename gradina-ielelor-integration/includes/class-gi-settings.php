@@ -30,6 +30,18 @@ final class GI_Settings {
         $previous_options = get_option('gi_integration_options', array());
         $light = isset($input['light_pages']) ? (int) $input['light_pages'] : (isset($previous_options['light_pages']) ? (int) $previous_options['light_pages'] : (int) $defaults['light_pages']); // o salvare fără câmp păstrează valoarea aleasă
         $output['light_pages'] = max(0, min(2, $light));
+        // Fereastra calendarului de căutare (prima pagină): două date zz-ll-aaaa; o dată greșită sau o fereastră întoarsă se salvează goală.
+        $window = GI_Booking_Window::sanitize(
+            isset($input['booking_from']) ? (string) wp_unslash($input['booking_from']) : (isset($previous_options['booking_from']) ? (string) $previous_options['booking_from'] : (string) $defaults['booking_from']),
+            isset($input['booking_to']) ? (string) wp_unslash($input['booking_to']) : (isset($previous_options['booking_to']) ? (string) $previous_options['booking_to'] : (string) $defaults['booking_to'])
+        );
+        $output['booking_from'] = $window['from'];
+        $output['booking_to'] = $window['to'];
+        $raw_from = isset($input['booking_from']) ? trim((string) wp_unslash($input['booking_from'])) : '';
+        $raw_to = isset($input['booking_to']) ? trim((string) wp_unslash($input['booking_to'])) : '';
+        if (('' !== $raw_from && '' === $window['from']) || ('' !== $raw_to && '' === $window['to'])) {
+            add_settings_error('gi_integration_options', 'gi_booking_window', 'Datele calendarului de căutare nu au fost salvate: scrie-le ca zz-ll-aaaa (de exemplu 01-05-2027), iar ultima zi să nu fie înaintea primei.', 'warning');
+        }
         $output['onsite_surcharge_enabled'] = empty($input['onsite_surcharge_enabled']) ? 0 : 1;
         $output['roi_required'] = empty($input['roi_required']) ? 0 : 1;
         $roi_version = isset($input['roi_version']) ? mb_substr(sanitize_text_field(wp_unslash($input['roi_version'])), 0, 60) : '';
@@ -119,6 +131,16 @@ final class GI_Settings {
                                 <option value="2" <?php selected(GI_Light::level(), 2); ?>>Toate paginile noi, inclusiv prima pagină</option>
                             </select>
                             <p class="description">Pe paginile noi (Glamping, Camping, Despre noi, Contact, Galerie, Harta, locurile din Grădină) nu se mai încarcă fișierele temei vechi, ale Elementor, ale modulului pentru hoteluri și ale cuponelor: pagina apare mult mai repede. Prima pagină are formularul real de rezervare; la „inclusiv prima pagină” rămâne doar ce îi trebuie formularului. Paginile magazinului, coșul, plata, contul și paginile vechi nu se ating. Dacă ceva arată altfel, alege „Oprit”: efectul e imediat.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="gi-booking-from">Calendarul de căutare (prima pagină)</label></th>
+                        <td>
+                            <label for="gi-booking-from">Prima zi:</label>
+                            <input class="small-text" style="width:8em" type="text" id="gi-booking-from" name="gi_integration_options[booking_from]" value="<?php echo esc_attr($options['booking_from']); ?>" placeholder="zz-ll-aaaa" inputmode="numeric">
+                            <label for="gi-booking-to" style="margin-left:1em">Ultima zi:</label>
+                            <input class="small-text" style="width:8em" type="text" id="gi-booking-to" name="gi_integration_options[booking_to]" value="<?php echo esc_attr($options['booking_to']); ?>" placeholder="zz-ll-aaaa" inputmode="numeric">
+                            <p class="description">Pe prima pagină, calendarul de la „Caută disponibilitatea” nu lasă să alegi zile mai devreme de prima zi sau mai târziu de ultima, și se deschide direct la prima zi. Scrie datele ca <strong>zz-ll-aaaa</strong> (acum: 01-05-2027 și 30-09-2027). Lasă goale ca să nu se limiteze nimic. Perioadele închise rămân blocate oricum în fiecare produs (BRW decide); aici se schimbă doar ce arată calendarul de căutare. Când sezonul se termină, calendarul revine singur la normal; pentru sezonul următor, scrie datele noi.</p>
                         </td>
                     </tr>
                     <tr>
