@@ -186,7 +186,7 @@ Secțiunea 2, pentru staging. Nu treci mai departe fără el.
 ### A2. Încarcă arhiva
 1. **Module (Plugins)** → **Adaugă modul (Add New Plugin)** → sus, **Încarcă modul (Upload Plugin)**.
 2. **Alege fișierul** → `gradina-ielelor-integration-1.3.4.zip` → **Instalează acum (Install Now)**.
-3. Dacă pluginul există deja, WordPress îți arată versiunea veche și pe cea nouă. Apasă **Înlocuiește versiunea curentă cu cea încărcată (Replace current with uploaded)**.
+3. Dacă pluginul există deja, WordPress îți arată versiunea veche și pe cea nouă. **Înainte de orice, verifică la „Versiune încărcată” că scrie versiunea pe care o vrei** (ex. 1.10.0). Dacă scrie alta, oprește-te: ai ales un fișier mai vechi din Descărcări (s-a întâmplat pe 29.11.2026: s-a instalat din greșeală 1.3.10 peste 1.8.0 și s-a corectat în câteva minute, reinstalând fișierul bun). Dacă e cea bună, apasă **Înlocuiește versiunea curentă cu cea încărcată (Replace current with uploaded)**.
 4. Apasă **Activează modulul (Activate Plugin)** (dacă nu era deja activ).
 5. Verifică în **Module**: „Grădina Ielelor — Site + BRW”, versiunea 1.3.4, activ.
 
