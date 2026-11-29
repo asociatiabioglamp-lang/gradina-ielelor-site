@@ -41,6 +41,12 @@ Local nu există tema `giw`, Elementor, hoteller, BRW (plugin comercial) și cup
 - Simulare pe site-ul real (paginile live încărcate, cu fișierele scoase de 1.10.0 blocate): Glamping pe telefon, primul conținut 6,7 → 2,9 s, cereri 131 → 33; fără erori JavaScript (nici în varianta fără jQuery).
 - Arhiva construită local cu `tools/build-zip.sh` are aceeași amprentă ca cea din GitHub Actions: SHA-256 946eed162b8198bd91db2bf87f6f6aaab2ddd770d28b37edf5e4b08623b46bad, 12.387.973 octeți.
 
+## Stare pe live
+- **29.11.2026: 1.10.0 instalat pe live** (aprobat de proprietară: „da instalează cu oprit”), din arhiva rulării GitHub Actions #112 (SHA-256 946eed16…b46bad), după backup în Softaculous.
+- La prima încercare s-a încărcat din greșeală un fișier vechi (1.3.10, peste 1.8.0). S-a văzut din afară (`ver=1.3.10` în pagini, `readme.txt`, lipsa `class-gi-light.php`), proprietara a reinstalat fișierul bun în câteva minute. Pasul A2 din `docs/lansare.md` cere acum verificarea „Versiune încărcată”.
+- Verificat din afară după reinstalare: `ver=1.10.0` în pagini, `readme.txt` cu „Stable tag: 1.10.0”, `class-gi-light.php` și `class-gi-harta.php` prezente, Zona echipei la `/zona-echipei/` (formular, noindex), prima pagină cu același număr de fișiere ca pe 21.11 (60 CSS, 58 JS).
+- Setarea „Pagini ușoare (viteză)” (captură a proprietarei): **Oprit**. Pornirea (nivelul 1, apoi eventual 2) se face numai la cererea ei, cu verificare din afară și pe telefon după fiecare schimbare.
+
 ## Revenire
 Setări → Grădina Ielelor → Pagini ușoare → **Oprit** → Salvează. Sau instalezi din nou arhiva 1.9.0/1.8.0 din Release.
 
