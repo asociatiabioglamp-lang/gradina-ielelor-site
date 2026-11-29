@@ -46,6 +46,13 @@ Local nu există tema `giw`, Elementor, hoteller, BRW (plugin comercial) și cup
 - La prima încercare s-a încărcat din greșeală un fișier vechi (1.3.10, peste 1.8.0). S-a văzut din afară (`ver=1.3.10` în pagini, `readme.txt`, lipsa `class-gi-light.php`), proprietara a reinstalat fișierul bun în câteva minute. Pasul A2 din `docs/lansare.md` cere acum verificarea „Versiune încărcată”.
 - Verificat din afară după reinstalare: `ver=1.10.0` în pagini, `readme.txt` cu „Stable tag: 1.10.0”, `class-gi-light.php` și `class-gi-harta.php` prezente, Zona echipei la `/zona-echipei/` (formular, noindex), prima pagină cu același număr de fișiere ca pe 21.11 (60 CSS, 58 JS).
 - Setarea „Pagini ușoare (viteză)” (captură a proprietarei): **Oprit**. Pornirea (nivelul 1, apoi eventual 2) se face numai la cererea ei, cu verificare din afară și pe telefon după fiecare schimbare.
+- **29.11.2026: „Pagini ușoare” PORNIT, nivelul 1** („Paginile noi, fără prima pagină”), de către proprietară. Verificat din afară (telefon, rețea 4G lentă, procesor 4x, o rulare, din centru de date):
+  - Despre noi: 128 → 27 de cereri, 97 → 58 KB de HTML, pagina gata 11,2 → 6,3 s; din HTML dispar tema veche, Elementor, hoteller, cupoanele, fonturile Google și BRW (CSS 59 → 3, JS 59 → 20).
+  - Glamping: 131 → 53–55 de cereri, pagina gata 13,6 → 8,6–9,2 s. Rămân 22 de fișiere BRW, un fișier Elementor și un font Google: `needs_booking()` se uită la textul vechi al paginii (conține un cod scurt BRW), deși șablonul nu afișează formularul. Același lucru pe Camping (17 CSS, 29 JS).
+  - Prima pagină neatinsă (132 de cereri, la fel ca înainte).
+  - Antet, steag de limbă, butonul „Rezervă”, poze, fără derulare pe orizontală: în regulă.
+  - Erori de tip „Refused to execute script / apply style ... MIME type” apar în testul din centrul de date și pe prima pagină neatinsă (și mai multe): firewall-ul hostingului servește pagina „One moment, please” pentru unele fișiere când vin multe deodată. Nu vin de la 1.10.0.
+- De făcut în 1.10.1 (mică, cu teste): (1) `needs_booking()` să se uite la șablon, nu la textul vechi al paginii, ca Glamping și Camping să scape de fișierele BRW; (2) să dispară scripturile din nucleu rămase degeaba pe paginile noi (`jquery-ui-*`, `masonry`, `imagesloaded`; WordPress le readuce singur dacă le cere altceva).
 
 ## Revenire
 Setări → Grădina Ielelor → Pagini ușoare → **Oprit** → Salvează. Sau instalezi din nou arhiva 1.9.0/1.8.0 din Release.
