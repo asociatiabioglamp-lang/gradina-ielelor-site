@@ -145,6 +145,8 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
   const r = await ap.request.post(BASE + '/wp-admin/options.php', { form: { option_page: 'gi_integration_group', action: 'update', _wpnonce: nonce, 'gi_integration_options[light_pages]': '0' } });
   const part = await j('/?gi_test=c1101_cfg');
   ok(part.from === FROM && part.to === TO, 'salvare parțială (fără câmpurile calendarului): datele se păstrează (' + r.status() + ')');
+  const ck = await j('/?gi_test=c190_optiuni');
+  ok(ck.consent_enabled === 1 && ck.gtm_id === 'GTM-5XNZX5QT', 'salvare parțială (fără rândul „Cookie-uri”): bannerul rămâne pornit și codul Tag Manager se păstrează (' + JSON.stringify({ b: ck.consent_enabled, g: ck.gtm_id }) + ')');
   const r2 = await ap.request.post(BASE + '/wp-admin/options.php', { form: { option_page: 'gi_integration_group', action: 'update', _wpnonce: nonce, 'gi_integration_options[booking_from][]': 'x', 'gi_integration_options[light_pages]': '0' } });
   const arr = await j('/?gi_test=c1101_cfg');
   ok(arr.from === FROM && arr.to === TO, 'salvare cu un câmp trimis ca listă: fără eroare, datele se păstrează (' + r2.status() + ')');
