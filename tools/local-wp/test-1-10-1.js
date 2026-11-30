@@ -10,6 +10,7 @@
 //  - pagini ușoare după șablon: Glamping (are cod scurt BRW în textul vechi) nu mai ține fișierele BRW; pagina simplă cu [ovabrw_search] și prima pagină (nivelul 2) le țin;
 //    scripturile din nucleu rămase degeaba dispar pe paginile fără formular și rămân pe cele cu formular sau cu coduri scurte în text; dependența unui script păstrat readuce jquery-ui-core;
 //  - (opțional, cu fișierele REALE ale BRW) calendarul adevărat: se deschide la prima lună a ferestrei, zilele din afara ei sunt blocate, câmpul de dată rămâne gol;
+//  - cookie-uri (1.11.0) împreună cu paginile ușoare: scripturile de atribuire WooCommerce ies din pagină și pornesc numai după „Accept toate”, nu și după „Refuz”;
 //  - fără erori PHP.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -65,6 +66,7 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
 
   // ---------- valori implicite ----------
   await j('/?gi_test=c1101_cfg&n=reset&extra=1'); // pornește fișierele de probă ale testului (scoase la sfârșit)
+  await j('/?gi_test=c1100_nivel&n=&extra=1'); // și fișierele de probă ale testului 1.10.0 (tema veche, Elementor, BRW...)
   const d0 = await j('/?gi_test=c1101_cfg');
   ok(d0.from === '01-05-2027' && d0.to === '30-09-2027', 'implicit: calendarul de căutare 01-05-2027 → 30-09-2027 (' + d0.from + ' → ' + d0.to + ')');
   await setLevel(0);
@@ -173,6 +175,32 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
   const g2 = await get('/glamping/');
   ok(BRW.every((n) => !has(g2, n)), 'nivel 2, Glamping: fără BRW');
 
+  // ---------- cookie-uri (1.11.0) împreună cu paginile ușoare ----------
+  await setLevel(1);
+  const gc = await get('/glamping/');
+  const cm = gc.match(/window\.GI_CONSENT=(\{.*?\});/);
+  const conf = cm ? JSON.parse(cm[1]) : null;
+  ok(!!conf && has(gc, 'gi-consent') && /id="gi-cookie"/.test(gc), 'nivel 1 + bannerul pornit: pagina Glamping are scriptul și bannerul de cookie-uri');
+  ok(!ids(gc, 'js').has('sourcebuster-js') && !ids(gc, 'js').has('wc-order-attribution'), 'nivel 1 + banner: scripturile de atribuire WooCommerce nu sunt în pagină înainte de acord');
+  ok(!!conf && Array.isArray(conf.attr) && conf.attr.some((a) => /sourcebuster/.test(a.src || '')) && conf.attr.some((a) => /order-attribution/.test(a.src || '')), 'nivel 1 + banner: scripturile de atribuire sunt în lista bannerului (pornesc numai după acord pentru statistici)');
+  ok(!/googletagmanager\.com\/gtm\.js/.test(gc) && !/GTM-5XNZX5QT/.test(gc.replace(/window\.GI_CONSENT=\{.*?\};/, '')), 'nivel 1 + banner: Tag Manager nu e în pagină (se încarcă numai după acord)');
+  for (const [label, act, expectLoaded] of [['Accept toate', 'accept', true], ['Refuz', 'reject', false]]) {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const cp = await cx.newPage();
+    const cerrs = [];
+    cp.on('pageerror', (e) => cerrs.push(e.message));
+    await cp.goto(BASE + '/glamping/', { waitUntil: 'load' });
+    await cp.waitForTimeout(600);
+    const vis = await cp.evaluate(() => { const b = document.getElementById('gi-cookie'); return !!b && !b.hidden; });
+    const loadedBefore = await cp.evaluate(() => !!document.querySelector('script[src*="sourcebuster"], script[src*="order-attribution"]'));
+    await cp.locator('[data-gi-act="' + act + '"]').first().tap();
+    await cp.waitForTimeout(1500);
+    const loadedAfter = await cp.evaluate(() => !!document.querySelector('script[src*="sourcebuster"]') && !!document.querySelector('script[src*="order-attribution"]'));
+    const cookie = (await cx.cookies()).find((c) => c.name === 'gi_consent');
+    ok(vis && !loadedBefore && loadedAfter === expectLoaded && !!cookie && cerrs.length === 0, 'nivel 1 + banner, „' + label + '” pe telefon: bannerul se vede, nimic de atribuire înainte, ' + (expectLoaded ? 'după acord pornesc scripturile de atribuire' : 'după refuz nu pornește nimic') + ', cookie-ul de alegere salvat' + (cerrs.length ? ' (eroare: ' + cerrs[0] + ')' : ''));
+    await cx.close();
+  }
+
   // ---------- cu browserul: pagina Glamping întreagă, fără erori JS ----------
   await setLevel(1);
   for (const [name, vp] of [['calculator', { width: 1280, height: 900 }], ['telefon', { width: 390, height: 844 }]]) {
@@ -197,6 +225,7 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
     await j('/?gi_test=c1101_cfg&from=' + F(RF) + '&to=' + F(RT));
     await setLevel(0);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([{ name: 'gi_consent', value: '1%3A0%3A0', url: BASE }]); // alegerea de cookie-uri făcută: bannerul nu acoperă zilele calendarului
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
@@ -253,6 +282,7 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
   // ---------- la sfârșit: valorile implicite ----------
   await j('/?gi_test=c1101_glamping&mode=reset');
   await j('/?gi_test=c1101_cfg&n=reset&extra=0');
+  await j('/?gi_test=c1100_nivel&n=&extra=0');
   await j('/?gi_test=c1100_nivel&n=reset');
   const fin = await j('/?gi_test=c1101_cfg');
   ok(fin.from === '01-05-2027' && fin.to === '30-09-2027', 'la sfârșit: valorile implicite ale calendarului');

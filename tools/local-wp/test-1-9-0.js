@@ -383,7 +383,7 @@ const reopen = (pg) => pg.evaluate(() => window.GICookie.open()); // deschide se
     ok(/găsită/.test(await row.innerText()), 'Setări: pagina „Cookies” găsită');
     await ap.evaluate(() => { document.querySelector('form[action="options.php"]').noValidate = true; }); // validarea din browser (pattern) se ocolește: aici se testează curățarea din server
     const purj0 = (await (await ap.request.get(BASE + '/?gi_test=c190_optiuni')).json());
-    ok(purj0.versiune_cache === '1.9.0' && purj0.purjari >= 1, 'după instalare/actualizare se șterge memoria serverului (LiteSpeed): ' + JSON.stringify(purj0));
+    ok(purj0.versiune_cache === purj0.versiune_plugin && purj0.purjari >= 1, 'după instalare/actualizare se șterge memoria serverului (LiteSpeed): ' + JSON.stringify(purj0));
     await ap.fill('input[name="gi_integration_options[gtm_id]"]', 'gtm-ab');
     await Promise.all([ap.waitForNavigation(), ap.click('input#submit, #submit')]);
     let o = await (await ap.request.get(BASE + '/?gi_test=c190_optiuni')).json();

@@ -119,6 +119,6 @@ add_action('init', function () {
         delete_option('gi_integration_options');
     }
     $o = gi_options();
-    echo wp_json_encode(array('consent_enabled' => (int) $o['consent_enabled'], 'gtm_id' => (string) $o['gtm_id'], 'purjari' => (int) get_option('c190_purjari', 0), 'versiune_cache' => (string) get_option('gi_consent_cache_version', '')));
+    echo wp_json_encode(array('consent_enabled' => (int) $o['consent_enabled'], 'gtm_id' => (string) $o['gtm_id'], 'purjari' => (int) get_option('c190_purjari', 0), 'versiune_cache' => (string) get_option('gi_consent_cache_version', ''), 'versiune_plugin' => GI_VERSION));
     exit;
 }, 1);

@@ -45,6 +45,7 @@ const GTM4WP_ECOM = ['gtm4wp-woocommerce', 'gtm4wp-ecommerce-generic'];
   await ap.fill('#user_pass', 'password');
   await ap.click('#wp-submit');
   await ap.waitForURL(/wp-admin/);
+  await (await ap.request.get(BASE + '/?gi_test=c1100_nivel&n=&extra=1')).text(); // pornește fișierele de probă (scoase la sfârșit)
   const pagini = await (await ap.request.get(BASE + '/?gi_test=c1100_pagini')).json();
   const setLevel = async (n) => (await (await ap.request.get(BASE + '/?gi_test=c1100_nivel&n=' + n)).json()).nivel;
 
@@ -177,6 +178,7 @@ const GTM4WP_ECOM = ['gtm4wp-woocommerce', 'gtm4wp-ecommerce-generic'];
   await Promise.all([ap.waitForNavigation(), ap.click('input#submit, #submit')]);
   ok((await setLevelRead()) === 1, 'salvare fără câmpul „Pagini ușoare”: rămâne valoarea aleasă (1), nu revine la implicit');
   ok((await setLevel(0)) === 0, 'valoarea implicită (0, oprit) revine la sfârșit');
+  await (await ap.request.get(BASE + '/?gi_test=c1100_nivel&n=&extra=0')).text(); // oprește fișierele de probă
   ok(logLines() === phpBefore, 'fără erori PHP noi în jurnal (' + (logLines() - phpBefore) + ')');
   await browser.close();
   console.log(failures === 0 ? '\nTOATE VERIFICĂRILE AU TRECUT' : '\n' + failures + ' VERIFICĂRI AU EȘUAT');

@@ -28,7 +28,9 @@ Cerere de la proprietară (21.11.2026): „implementează să afișeze ok”. Si
 3. **Setări → Grădina Ielelor → Cookie-uri și măsurare:** trebuie să scrie codul `GTM-5XNZX5QT`. Dacă apare „✗ încă activ” la GTM4WP, **dezactivează GTM4WP** (Module → Module instalate → GTM4WP → Dezactivează; nu-l șterge încă). Codul lui din pagină se scoate oricum de banner, dar nu mai are rost să rămână.
 4. **Verificare într-o fereastră privată:** deschide `gradina-ielelor.ro`. Trebuie să apară bannerul. Apasă **Accept toate**, apoi în Google Analytics → Rapoarte → Timp real trebuie să apară vizita ta. După **Refuz** nu trebuie să apară nimic.
 5. **Claude verifică din afară** (numai citire): codul Tag Manager nu apare în HTML-ul paginilor, apare bannerul, codurile vechi sunt scoase.
-6. **Revenire (dacă ceva nu merge):** Setări → Grădina Ielelor → debifează „Afișează bannerul de cookie-uri” (bannerul dispare, Tag Manager nu se mai încarcă de aici) și reactivează GTM4WP; sau instalează din nou arhiva 1.8.0 din Release-ul `v1.8.0`.
+6. **Revenire (dacă ceva nu merge):** Setări → Grădina Ielelor → debifează „Afișează bannerul de cookie-uri” (bannerul dispare, Tag Manager nu se mai încarcă de aici) și reactivează GTM4WP; sau instalează din nou arhiva 1.10.1 din Release-ul `v1.10.1` (1.8.0 nu mai e potrivită: ar scoate și „Pagini ușoare” și calendarul de căutare).
+
+**Atenție la copiile de test (staging):** implicit, pluginul pune codul Tag Manager al asociației (`GTM-5XNZX5QT`) și bannerul pornit. Pe o copie de test, golește câmpul „Cod Tag Manager” înainte să te uiți pe ea (altfel un „Accept toate” de pe copie trimite vizite în contul real de Analytics).
 
 Important: **după instalarea bannerului, Analytics măsoară numai vizitatorii care acceptă.** Numerele vor fi mai mici decât înainte. Așa e corect.
 

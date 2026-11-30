@@ -51,15 +51,21 @@ final class GI_Settings {
         }
         $output['booking_from'] = $window['from'];
         $output['booking_to'] = $window['to'];
-        $output['consent_enabled'] = empty($input['consent_enabled']) ? 0 : 1;
-        $gtm_id = isset($input['gtm_id']) ? strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', sanitize_text_field(wp_unslash($input['gtm_id'])))) : '';
-        if ('' === $gtm_id || 1 === preg_match('~^GTM-[A-Z0-9]{4,12}$~', $gtm_id)) {
-            $output['gtm_id'] = $gtm_id; // gol = fără măsurare, hotărât de proprietară
+        if (!isset($input['gtm_id'])) {
+            // Salvare dintr-un alt formular (sau dintr-o filă veche, deschisă înainte de actualizare): rândul „Cookie-uri și măsurare” nu a fost trimis, deci se păstrează ce era
+            // (altfel bannerul s-ar opri și Tag Manager ar rămâne fără plasa de siguranță, pe tăcute).
+            $output['consent_enabled'] = isset($previous_options['consent_enabled']) ? (int) $previous_options['consent_enabled'] : (int) $defaults['consent_enabled'];
+            $output['gtm_id'] = isset($previous_options['gtm_id']) ? (string) $previous_options['gtm_id'] : (string) $defaults['gtm_id'];
         } else {
-            $previous = get_option('gi_integration_options', array());
-            $output['gtm_id'] = isset($previous['gtm_id']) ? (string) $previous['gtm_id'] : $defaults['gtm_id'];
-            add_settings_error('gi_integration_options', 'gi_alte', 'Celelalte setări s-au salvat.', 'success');
-            add_settings_error('gi_integration_options', 'gi_gtm_id', 'Codul Tag Manager nu arată ca un cod GTM-XXXXXXX și nu s-a schimbat. S-a păstrat: ' . ('' !== $output['gtm_id'] ? $output['gtm_id'] : '(gol)') . '.', 'error');
+            $output['consent_enabled'] = empty($input['consent_enabled']) ? 0 : 1;
+            $gtm_id = is_string($input['gtm_id']) ? strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', sanitize_text_field(wp_unslash($input['gtm_id'])))) : '';
+            if ('' === $gtm_id || 1 === preg_match('~^GTM-[A-Z0-9]{4,12}$~', $gtm_id)) {
+                $output['gtm_id'] = $gtm_id; // gol = fără măsurare, hotărât de proprietară
+            } else {
+                $output['gtm_id'] = isset($previous_options['gtm_id']) ? (string) $previous_options['gtm_id'] : (string) $defaults['gtm_id'];
+                add_settings_error('gi_integration_options', 'gi_alte', 'Celelalte setări s-au salvat.', 'success');
+                add_settings_error('gi_integration_options', 'gi_gtm_id', 'Codul Tag Manager nu arată ca un cod GTM-XXXXXXX și nu s-a schimbat. S-a păstrat: ' . ('' !== $output['gtm_id'] ? $output['gtm_id'] : '(gol)') . '.', 'error');
+            }
         }
         $output['onsite_surcharge_enabled'] = empty($input['onsite_surcharge_enabled']) ? 0 : 1;
         $output['roi_required'] = empty($input['roi_required']) ? 0 : 1;

@@ -16,7 +16,16 @@ if (!in_array($gi_test_host, array('127.0.0.1', 'localhost'), true)) {
     return;
 }
 
+// Fișierele de probă apar în pagini numai cât rulează testele 1.10.x (le pornește /?gi_test=c1100_nivel&extra=1 și le oprește extra=0): fiecare ar fi o cerere 404 care
+// rulează WordPress întreg și ar încetini toate celelalte teste.
+function gi_test_1100_on() {
+    return (bool) get_option('gi_test_1100_extra');
+}
+
 add_action('wp_enqueue_scripts', function () {
+    if (!gi_test_1100_on()) {
+        return;
+    }
     $u = content_url();
     $styles = array(
         'bootstrap' => '/themes/giw/css/bootstrap.min.css',
@@ -61,13 +70,22 @@ add_action('wp_enqueue_scripts', function () {
 // fișiere puse în coadă TÂRZIU (ca tema veche, care își pune scriptul de autentificare în subsol, după wp_footer) și un lanț de dependențe: wd-login-sidebar depinde
 // de woodmart-theme, care depinde de jQuery
 add_action('wp_head', function () {
+    if (!gi_test_1100_on()) {
+        return;
+    }
     wp_enqueue_style('swiper', content_url('/plugins/elementor/assets/lib/swiper/v8/css/swiper.min.css'), array(), '1');
 }, 4);
 add_action('wp_footer', function () {
+    if (!gi_test_1100_on()) {
+        return;
+    }
     wp_enqueue_script('wd-login-sidebar', content_url('/themes/giw/js/login-sidebar.js'), array('woodmart-theme'), '1', true);
     wp_enqueue_style('wd-bottom-toolbar', content_url('/themes/giw/css/bottom-toolbar.css'), array(), '1');
 }, 3);
 add_action('wp_enqueue_scripts', function () {
+    if (!gi_test_1100_on()) {
+        return;
+    }
     wp_deregister_script('woodmart-theme');
     wp_register_script('woodmart-theme', content_url('/themes/giw/js/woodmart.js'), array('jquery'), '1', true);
     wp_enqueue_script('woodmart-theme');
@@ -75,6 +93,9 @@ add_action('wp_enqueue_scripts', function () {
 
 // fișiere în „stil modul” (WordPress le pune în pagină cu <link rel="modulepreload">)
 add_action('wp_head', function () {
+    if (!gi_test_1100_on()) {
+        return;
+    }
     $u = content_url();
     echo '<link rel="modulepreload" href="' . esc_url($u . '/plugins/advanced-coupons-for-woocommerce-free/dist/common/NoticesPlugin.js') . '" />' . "\n";
     echo '<script type="module" src="' . esc_url($u . '/plugins/advanced-coupons-for-woocommerce-free/dist/cart.js') . '"></script>' . "\n";
@@ -88,6 +109,13 @@ add_action('init', function () {
     }
     header('Content-Type: application/json');
     if ('c1100_nivel' === $t) {
+        if (isset($_GET['extra'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ('1' === $_GET['extra']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                update_option('gi_test_1100_extra', 1);
+            } else {
+                delete_option('gi_test_1100_extra');
+            }
+        }
         if (isset($_GET['n']) && 'reset' === $_GET['n']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
             $o = (array) get_option('gi_integration_options', array());
             unset($o['light_pages']);
