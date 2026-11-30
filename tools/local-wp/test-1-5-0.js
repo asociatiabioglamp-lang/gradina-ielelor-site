@@ -143,7 +143,12 @@ async function runScreens(browser, newCtx, state) {
 (async () => {
   const phpBefore = logLines();
   const browser = await chromium.launch();
-  const newCtx = (opts) => browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opts || {}));
+  // De la 1.9.0 bannerul de cookie-uri se afișează la prima vizită: aici vizitatorul a ales deja („Refuz”), ca să se verifice restul paginii (bannerul acoperă partea de jos).
+  const newCtx = async (opts) => {
+    const c = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opts || {}));
+    await c.addCookies([{ name: 'gi_consent', value: '1%3A0%3A0', url: BASE }]);
+    return c;
+  };
   const api = async (ctx, p) => (await ctx.request.get(BASE + '/?gi_test=' + p)).json();
   const created = { posts: [], coupons: [], users: [], media: [] };
 

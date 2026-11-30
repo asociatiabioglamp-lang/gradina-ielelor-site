@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.10.1
+Stable tag: 1.11.0
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,12 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.11.0 =
+* Cookie-uri: banner de acord pe toate paginile site-ului (și pe cele vechi), cu „Accept toate”, „Refuz” și „Alege” (statistici, marketing), la fel de vizibile. Alegerea se păstrează 180 de zile în cookie-ul propriu `gi_consent` și se schimbă oricând din „Setări cookie-uri” (subsol, butonul mic de pe pagină, shortcode `[gi_cookie_setari]`). Starea implicită pentru Google (Consent Mode) este „refuzat”.
+* Google Tag Manager se încarcă numai după acord, din Setări → Grădina Ielelor → Cookie-uri și măsurare (cod GTM-…). Codurile de măsurare scrise direct în pagină (Tag Manager, gtag, pixel Facebook, pixel TikTok), inclusiv cel al modulului GTM4WP, se scot din pagină: GTM4WP nu mai are rost și se poate dezactiva. Atribuirea comenzilor WooCommerce (cookie-urile `sbjs_*`) pornește numai după acord pentru statistici. Cookie-urile unei categorii neacordate se șterg pe categorii (și cele rămase de la vizite mai vechi). Memoria serverului (LiteSpeed) se șterge la schimbarea setărilor și la actualizare. Comutatorul „Afișează bannerul” oprește totul (revenire la comportamentul de dinainte).
+* Plasă de siguranță: scriptele cu ID-urile vechi (pixel Facebook, pixel TikTok, Google Analytics și Tag Manager ale fostului administrator) se scot din pagini, indiferent de acord. Lista se poate completa cu filtrul `gi_blocked_tracker_ids`.
+* Zona echipei nu are banner și nu încarcă Tag Manager.
 
 = 1.10.1 =
 * Calendarul de căutare de pe prima pagină („Caută disponibilitatea”) se limitează la sezon: din Setări → Grădina Ielelor → „Calendarul de căutare” se scriu prima și ultima zi (implicit 01-05-2027 și 30-09-2027). Calendarul nu mai lasă să alegi zile din iarnă și se deschide direct la prima zi. Până acum arăta toate cele 4 produse, cu preț, și pentru ianuarie; pagina produsului refuza apoi rezervarea. Disponibilitatea, prețurile, coșul și plata rămân ale BRW, iar blocarea perioadelor rămâne în fiecare produs. Limitele BRW nu se lărgesc niciodată. După sfârșitul sezonului calendarul revine singur la normal.

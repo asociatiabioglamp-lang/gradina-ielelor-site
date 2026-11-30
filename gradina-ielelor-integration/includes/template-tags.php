@@ -26,6 +26,9 @@ function gi_default_options() {
         // Doar pentru afișare: blocarea reală a perioadelor rămâne la BRW (intervalele indisponibile din fiecare produs).
         'booking_from' => '01-05-2027',
         'booking_to' => '30-09-2027',
+        // Cookie-uri (1.9.0, cererea proprietarei din 21.11.2026): banner de acord și Tag Manager încărcat numai după acord. 0 = oprit (revenire).
+        'consent_enabled' => 1,
+        'gtm_id' => 'GTM-5XNZX5QT', // containerul asociației (Tag Manager, contul Gradina Ielelor)
         // Sezonul afișat pe paginile ofertelor (text liber; gol = nu se afișează).
         'season_bungalow' => '1 mai – 30 septembrie',
         'season_glamping' => '1 mai – 30 septembrie',
