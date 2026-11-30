@@ -1,4 +1,4 @@
-# Cookie-uri și măsurare (pluginul 1.9.0)
+# Cookie-uri și măsurare (pluginul 1.11.0; construit ca 1.9.0, unit cu 1.10.1)
 
 Cerere de la proprietară (21.11.2026): „implementează să afișeze ok”. Site-ul măsura vizitele (Google Analytics, iar pe paginile vechi și Facebook și TikTok) fără să ceară acordul vizitatorului. De la 1.9.0 apare un banner, iar măsurarea pornește numai după acord.
 
@@ -18,19 +18,19 @@ Cerere de la proprietară (21.11.2026): „implementează să afișeze ok”. Si
 - Bannerul se afișează din JavaScript, nu din PHP: paginile pot fi păstrate în memoria serverului (LiteSpeed), iar HTML-ul e același pentru toți vizitatorii.
 - **Orice cod de măsurare scris direct în pagină se scoate** (Tag Manager, gtag, pixel Facebook, pixel TikTok: scripturile, imaginile și iframe-urile lor), pentru că ar rula fără acord. Asta include codul modulului vechi GTM4WP: chiar dacă uiți să-l dezactivezi, el nu mai poate încărca Tag Manager înainte de acord. Tag Manager pornește numai din scriptul bannerului, după acord, și numai o singură dată (dacă un container cu același cod e deja pornit, nu se mai încarcă a doua oară).
 - **Atribuirea comenzilor WooCommerce** („de unde a venit clientul”, cookie-urile `sbjs_*`) se pune la statistici: scripturile ei se scot din pagină și pornesc din banner numai după acord pentru statistici, cu aceleași date. Fără acord, comenzile nu mai păstrează sursa vizitatorului. Oprire: filtrul `gi_keep_order_attribution` (nu se recomandă).
-- **Cookie-urile de măsurare ale unei categorii neacordate se șterg la prima pagină** (și cele rămase de la vizite mai vechi, de dinainte de 1.9.0): statistici = `_ga*`, `_gid`, `_gat*`, `__utm*`, `sbjs_*`; marketing = `_gcl_*`, `_gac_*`, `_fbp`, `_fbc`, `_ttp`, `_tt_*`, `ttclid`. Se șterge numai ce nu s-a acordat (cine retrage doar marketingul își păstrează `_ga`).
+- **Cookie-urile de măsurare ale unei categorii neacordate se șterg la prima pagină** (și cele rămase de la vizite mai vechi, de dinainte de banner): statistici = `_ga*`, `_gid`, `_gat*`, `__utm*`, `sbjs_*`; marketing = `_gcl_*`, `_gac_*`, `_fbp`, `_fbc`, `_ttp`, `_tt_*`, `ttclid`. Se șterge numai ce nu s-a acordat (cine retrage doar marketingul își păstrează `_ga`).
 - **Memoria serverului (LiteSpeed):** bannerul și codul containerului stau în pagini păstrate de server. La fiecare schimbare reală a setărilor și la prima cerere după o actualizare a pluginului se cere ștergerea ei (`litespeed_purge_all`); dacă un cache nu o primește, se șterge de mână din administrare.
 - **Plasa de siguranță:** scriptele cu ID-urile fostului administrator (pixel Facebook `371463157145157`, pixel TikTok `D7P8DJBC77U3CRQJR7P0`, Google Analytics `G-T0Y2TVCYBD`, Tag Manager `GTM-T5L2SC7K`) se scot din toate paginile, indiferent de acord. Vizitele nu trebuie să ajungă în conturi care nu sunt ale asociației. Lista se poate completa din cod, cu filtrul `gi_blocked_tracker_ids`. Când scriptele vechi se scot și din sursă (Module / temă / Elementor), plasa nu mai are ce face.
 
 ## 3. Instalarea pe live (proprietara, pas cu pas; numai după „da” al ei)
 1. **Copie de siguranță** (Softaculous → Backup), ca la fiecare versiune.
-2. Încarcă arhiva `gradina-ielelor-integration-1.9.0.zip` (WordPress → Module → Adaugă modul → Încarcă modul). Dacă dă „403 Forbidden”, vezi alternativa prin cPanel din `docs/lansare.md`.
+2. Încarcă arhiva `gradina-ielelor-integration-1.11.0.zip` (WordPress → Module → Adaugă modul → Încarcă modul). Dacă dă „403 Forbidden”, vezi alternativa prin cPanel din `docs/lansare.md`.
 3. **Setări → Grădina Ielelor → Cookie-uri și măsurare:** trebuie să scrie codul `GTM-5XNZX5QT`. Dacă apare „✗ încă activ” la GTM4WP, **dezactivează GTM4WP** (Module → Module instalate → GTM4WP → Dezactivează; nu-l șterge încă). Codul lui din pagină se scoate oricum de banner, dar nu mai are rost să rămână.
 4. **Verificare într-o fereastră privată:** deschide `gradina-ielelor.ro`. Trebuie să apară bannerul. Apasă **Accept toate**, apoi în Google Analytics → Rapoarte → Timp real trebuie să apară vizita ta. După **Refuz** nu trebuie să apară nimic.
 5. **Claude verifică din afară** (numai citire): codul Tag Manager nu apare în HTML-ul paginilor, apare bannerul, codurile vechi sunt scoase.
 6. **Revenire (dacă ceva nu merge):** Setări → Grădina Ielelor → debifează „Afișează bannerul de cookie-uri” (bannerul dispare, Tag Manager nu se mai încarcă de aici) și reactivează GTM4WP; sau instalează din nou arhiva 1.8.0 din Release-ul `v1.8.0`.
 
-Important: **după 1.9.0, Analytics măsoară numai vizitatorii care acceptă.** Numerele vor fi mai mici decât înainte. Așa e corect.
+Important: **după instalarea bannerului, Analytics măsoară numai vizitatorii care acceptă.** Numerele vor fi mai mici decât înainte. Așa e corect.
 
 ## 4. Inventarul cookie-urilor (de confirmat)
 Lista de mai jos e făcută din ce se știe din cod și din paginile publice; **trebuie verificată** în browser (F12 → Application → Cookies) pe site-ul live și completată, înainte de a o da juristului.
