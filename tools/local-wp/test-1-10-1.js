@@ -180,12 +180,13 @@ const ISO = (s) => D(s).toISOString().slice(0, 10);
   // ---------- cookie-uri (1.11.0) împreună cu paginile ușoare ----------
   await setLevel(1);
   const gc = await get('/glamping/');
-  const cm = gc.match(/window\.GI_CONSENT=([\s\S]*?);\s*<\/script>/);
+  const CONF_RE = /window\.GI_CONSENT=([\s\S]*?\});\s*(?:\/\/# sourceURL=\S+\s*)?<\/script>/; // WordPress pune după script „//# sourceURL=…”
+  const cm = gc.match(CONF_RE);
   const conf = cm ? JSON.parse(cm[1]) : null;
   ok(!!conf && has(gc, 'gi-consent') && /id="gi-cookie"/.test(gc), 'nivel 1 + bannerul pornit: pagina Glamping are scriptul și bannerul de cookie-uri');
   ok(!ids(gc, 'js').has('sourcebuster-js') && !ids(gc, 'js').has('wc-order-attribution'), 'nivel 1 + banner: scripturile de atribuire WooCommerce nu sunt în pagină înainte de acord');
   ok(!!conf && Array.isArray(conf.attr) && conf.attr.some((a) => /sourcebuster/.test(a.src || '')) && conf.attr.some((a) => /order-attribution/.test(a.src || '')), 'nivel 1 + banner: scripturile de atribuire sunt în lista bannerului (pornesc numai după acord pentru statistici)');
-  ok(!/googletagmanager\.com\/gtm\.js/.test(gc) && !/GTM-5XNZX5QT/.test(gc.replace(/window\.GI_CONSENT=[\s\S]*?;\s*<\/script>/, '</script>')), 'nivel 1 + banner: Tag Manager nu e în pagină (se încarcă numai după acord)');
+  ok(!/googletagmanager\.com\/gtm\.js/.test(gc) && !/GTM-5XNZX5QT/.test(gc.replace(CONF_RE, '</script>')), 'nivel 1 + banner: Tag Manager nu e în pagină (se încarcă numai după acord)');
   for (const [label, act, expectLoaded] of [['Accept toate', 'accept', true], ['Refuz', 'reject', false]]) {
     const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const cp = await cx.newPage();

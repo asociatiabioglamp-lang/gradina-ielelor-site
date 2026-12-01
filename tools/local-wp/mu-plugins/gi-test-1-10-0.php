@@ -134,6 +134,13 @@ add_action('init', function () {
         update_post_meta($id, '_wp_page_template', 'gi-content.php');
         return get_permalink($id);
     };
+    // într-o bază de date nouă, Despre noi și Contact au șablonul implicit al temei (îl pune „Pregătește paginile”): testul are nevoie de șablonul nostru de text
+    foreach (array('despre-noi', 'contact', 'regulament-politici') as $slug) {
+        $pg = get_page_by_path($slug);
+        if ($pg) {
+            update_post_meta($pg->ID, '_wp_page_template', 'gi-content.php');
+        }
+    }
     $punct = get_posts(array('post_type' => GI_Puncte::TYPE, 'post_status' => 'publish', 'numberposts' => 1, 's' => 'T1100'));
     $punct_id = $punct ? $punct[0]->ID : wp_insert_post(array('post_type' => GI_Puncte::TYPE, 'post_status' => 'publish', 'post_title' => 'T1100 Loc de probă', 'post_content' => 'Text de probă.'));
     echo wp_json_encode(array(
