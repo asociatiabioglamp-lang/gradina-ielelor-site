@@ -41,6 +41,14 @@ Important: **după instalarea bannerului, Analytics măsoară numai vizitatorii 
 - Arhiva: construită de GitHub pe ramura `cookie-consent-1-11-0`, rularea #46509716883, `gradina-ielelor-integration-1.11.0.zip`, 12.408.663 octeți, SHA-256 `215bbdab20a4c20126ac7f45d992297d22c86f590fb39cf8f0d5f809088bd153`; aceeași amprentă la construirea locală cu `tools/build-zip.sh`.
 - Nu se poate testa local: comportamentul real al Google Tag Manager și al Google Analytics după acord (hosturile Google nu sunt accesibile din mediul de testare); se verifică după instalare, din afară (codul lipsește din HTML înainte de acord, bannerul apare) și de proprietară (Analytics → Timp real, după „Accept toate”).
 
+## Stare pe live
+- **01.12.2026: 1.11.0 instalat pe live** (proprietara: „pune si cookie”, apoi „an actualizat”), din arhiva rulării #46509716883 (SHA-256 215bbdab…d153), după backup. Verificat din afară (ca vizitator nou, pe telefon):
+  - `readme.txt` cu „Stable tag: 1.11.0”, `ver=1.11.0` în pagini; pe prima pagină bannerul, scriptul `gi-consent` și Consent Mode „refuzat” implicit sunt în HTML; fără `gtm.js`, fără codul GTM-5XNZX5QT în afara configului bannerului, fără pixel Facebook, TikTok sau `gtag/js`; link „Setări cookie-uri” în subsol; calendarul de căutare limitat la sezon rămâne (`minDate` 01-05-2027, `startDate` 01-05-2027).
+  - **Fără nicio alegere:** niciun cerere către Google, Facebook sau TikTok.
+  - **„Refuz”:** `gi_consent=1:0:0`, bannerul dispare, `dataLayer` primește „consent update … denied”, nicio cerere către Google/Facebook/TikTok, cookie-urile de măsurare șterse.
+  - **„Accept toate”:** `gi_consent=1:1:1`, „consent update … granted”, pornește `gtm.js?id=GTM-5XNZX5QT` (în mediul meu hostul Google e blocat, dar cererea apare), pornesc și cookie-urile de atribuire `sbjs_*`; fără erori JavaScript.
+- **Constatat și neacoperit încă:** serverul trimite el însuși, la prima cerere a unui vizitator, antetul `Set-Cookie: _fbp=…` (cookie Facebook, 90 de zile, `domain=gradina-ielelor.ro`), înainte de orice alegere. Nu vine din JavaScript (nicio cerere spre Facebook, pixelul e scos), ci dintr-un modul PHP al site-ului (probabil cel de Meta/Facebook din administrare). Bannerul îl șterge din browser la încărcare și după „Refuz”, dar serverul îl pune din nou la următoarea pagină încărcată fără cookie. De rezolvat: fie dezactivarea modulului Meta/Facebook (decizia proprietarei, dacă nu-l folosește), fie un filtru în plugin care scoate din antetele de răspuns `Set-Cookie` pentru cookie-urile de măsurare/marketing cât timp nu există acord (propus ca 1.11.1).
+
 ## 4. Inventarul cookie-urilor (de confirmat)
 Lista de mai jos e făcută din ce se știe din cod și din paginile publice; **trebuie verificată** în browser (F12 → Application → Cookies) pe site-ul live și completată, înainte de a o da juristului.
 
