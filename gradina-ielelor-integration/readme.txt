@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.11.1
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,9 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.11.1 =
+* Cookie-uri trimise de server: unele module ale site-ului (cel de Meta/Facebook) trimit ele însele, din server, cookie-uri de marketing (de exemplu `_fbp`) la prima cerere a unui vizitator, înainte de orice alegere. Bannerul le ștergea din browser, dar serverul le punea la loc la pagina următoare. Acum, chiar înainte să plece răspunsul, antetele `Set-Cookie` pentru cookie-uri de statistică (`_ga*`, `_gid`, `_gat*`, `__utm*`, `sbjs_*`) sau de marketing (`_fbp`, `_fbc`, `_gcl_*`, `_gac_*`, `_ttp`, `_tt_*`, `ttclid`) ale unei categorii neacordate se scot. Cookie-urile necesare (autentificare, coș, limbă, alegerea proprie) și ștergerile de cookie-uri nu se ating. Se aplică cu bannerul pornit; administrarea nu e atinsă.
 
 = 1.11.0 =
 * Cookie-uri: banner de acord pe toate paginile site-ului (și pe cele vechi), cu „Accept toate”, „Refuz” și „Alege” (statistici, marketing), la fel de vizibile. Alegerea se păstrează 180 de zile în cookie-ul propriu `gi_consent` și se schimbă oricând din „Setări cookie-uri” (subsol, butonul mic de pe pagină, shortcode `[gi_cookie_setari]`). Starea implicită pentru Google (Consent Mode) este „refuzat”.

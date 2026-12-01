@@ -26,6 +26,10 @@ final class GI_Consent {
     /** Cât se păstrează alegerea (zile). Apoi se întreabă din nou. */
     const DAYS = 180;
 
+    /** Numele cookie-urilor de statistică și de marketing (aceleași liste ca în consent.js, la ștergerea pe categorii). */
+    const STATS_COOKIES = '~^(?:_ga(?:_.*)?|_gid|_gat(?:_.*)?|__utm[a-z]+|sbjs_.*)$~';
+    const MKT_COOKIES = '~^(?:_gcl_.*|_gac_.*|_fbp|_fbc|_ttp|_tt_.*|ttclid)$~';
+
     /** Pașii (cod inline sau adresă de script) ai scripturilor WooCommerce de atribuire mutate sub acord; se pun în configurația bannerului. */
     private static $attribution_steps = array();
 
@@ -39,6 +43,7 @@ final class GI_Consent {
         add_shortcode('gi_cookie_setari', array(__CLASS__, 'shortcode'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('init', array(__CLASS__, 'purge_cache_after_upgrade'), 20);
+        add_action('init', array(__CLASS__, 'register_cookie_filter'), 9999); // 1.11.1: cookie-urile de marketing/statistică trimise de server nu pleacă fără acord
         add_action('update_option_gi_integration_options', array(__CLASS__, 'purge_cache'));
         add_action('add_option_gi_integration_options', array(__CLASS__, 'purge_cache'));
     }
@@ -372,6 +377,89 @@ final class GI_Consent {
     /* ---------------- memoria serverului (LiteSpeed) ---------------- */
 
     /** Bannerul, starea implicită și codul containerului stau în HTML-ul păstrat de server: după orice schimbare de setări sau de versiune se șterge tot ce e păstrat. */
+    /* ---------------- cookie-uri trimise de SERVER (1.11.1) ---------------- */
+
+    /**
+     * Unele module PHP ale site-ului (ex. cel de Meta/Facebook) trimit ele însele, din server, un antet `Set-Cookie: _fbp=…` la prima cerere a unui vizitator, înainte de orice alegere
+     * (verificat pe live pe 01.12.2026). Ștergerea din browser (consent.js) nu ajunge: serverul îl pune la loc la următoarea pagină. De aceea, chiar înainte să plece răspunsul,
+     * antetele `Set-Cookie` pentru cookie-uri de statistică sau de marketing ale unei categorii neacordate se scot. Nu se atinge niciun alt cookie (autentificare, coș, WooCommerce, limbă...).
+     */
+    public static function register_cookie_filter() {
+        if (!self::enabled() || is_admin() || wp_doing_cron() || (defined('WP_CLI') && WP_CLI) || !function_exists('header_register_callback')) {
+            return;
+        }
+        header_register_callback(array(__CLASS__, 'filter_response_cookies'));
+    }
+
+    /** Se cheamă chiar înainte de trimiterea antetelor. */
+    public static function filter_response_cookies() {
+        $set = array();
+        foreach ((array) headers_list() as $line) {
+            if (0 === stripos($line, 'Set-Cookie:')) {
+                $set[] = $line;
+            }
+        }
+        if (!$set) {
+            return;
+        }
+        $raw = isset($_COOKIE[self::COOKIE]) && is_string($_COOKIE[self::COOKIE]) ? $_COOKIE[self::COOKIE] : '';
+        $choice = self::choice_from_cookie($raw);
+        $kept = self::filter_cookie_headers($set, $choice['stats'], $choice['mkt']);
+        if (count($kept) === count($set)) {
+            return;
+        }
+        header_remove('Set-Cookie');
+        foreach ($kept as $line) {
+            header($line, false);
+        }
+    }
+
+    /** Alegerea din cookie-ul `gi_consent` („versiune:statistici:marketing”); orice altceva (lipsă, stricat, altă versiune) = nimic acordat. */
+    public static function choice_from_cookie($raw) {
+        $none = array('stats' => false, 'mkt' => false);
+        if (!is_string($raw) || 1 !== preg_match('~^(\d+):([01]):([01])$~', $raw, $m) || (int) $m[1] !== self::VERSION) {
+            return $none;
+        }
+        return array('stats' => '1' === $m[2], 'mkt' => '1' === $m[3]);
+    }
+
+    /**
+     * Din liste de linii `Set-Cookie: nume=valoare; …` le păstrează pe cele permise. Se scot doar cookie-urile de statistică (dacă statisticile nu sunt acordate) și de marketing
+     * (dacă marketingul nu e acordat). Liniile care ȘTERG un cookie (Max-Age ≤ 0, „expires” în trecut, valoarea „deleted”) rămân mereu.
+     * Funcție pură (fără WordPress), ca să poată fi încercată singură.
+     */
+    public static function filter_cookie_headers(array $lines, $stats, $mkt) {
+        $kept = array();
+        foreach ($lines as $line) {
+            $rest = ltrim((string) substr((string) $line, strlen('Set-Cookie:')));
+            $eq = strpos($rest, '=');
+            if (false === $eq) {
+                $kept[] = $line;
+                continue;
+            }
+            $name = trim(rawurldecode(substr($rest, 0, $eq)));
+            $blocked = (!$stats && 1 === preg_match(self::STATS_COOKIES, $name)) || (!$mkt && 1 === preg_match(self::MKT_COOKIES, $name));
+            if ($blocked && !self::is_deletion($rest)) {
+                continue;
+            }
+            $kept[] = $line;
+        }
+        return $kept;
+    }
+
+    private static function is_deletion($cookie) {
+        if (1 === preg_match('~;\s*max-age\s*=\s*(-?\d+)~i', $cookie, $m) && (int) $m[1] <= 0) {
+            return true;
+        }
+        if (1 === preg_match('~;\s*expires\s*=\s*([^;]+)~i', $cookie, $m)) {
+            $t = strtotime($m[1]);
+            if (false !== $t && $t < time()) {
+                return true;
+            }
+        }
+        return 1 === preg_match('~^[^=]*=\s*deleted\s*(?:;|$)~i', $cookie);
+    }
+
     public static function purge_cache() {
         do_action('litespeed_purge_all');
     }
