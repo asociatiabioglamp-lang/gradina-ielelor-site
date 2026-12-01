@@ -34,6 +34,13 @@ Cerere de la proprietară (21.11.2026): „implementează să afișeze ok”. Si
 
 Important: **după instalarea bannerului, Analytics măsoară numai vizitatorii care acceptă.** Numerele vor fi mai mici decât înainte. Așa e corect.
 
+## Verificări înainte de instalare (30.11–01.12.2026, pluginul 1.11.0)
+- Ramura `cookie-consent-1-11-0` = `main` (1.10.1) + ramura `cookie-consent-1-9-0`; conflicte numai la versiune, cerințe, setări, opțiuni implicite și changelog (păstrate ambele părți).
+- Testele locale pe versiunea unită (WordPress 7.1.2 + WooCommerce 8.7): `test-1-9-0.js` (banner) **117/117**; `test-1-10-1.js` (calendar de căutare, pagini ușoare după șablon, **cookie-uri împreună cu paginile ușoare**: scripturile de atribuire WooCommerce ies din pagină, pornesc numai după „Accept toate”, nu după „Refuz”) **47/47**; `test-1-10-0.js` **95/95**; `test-1-8-0.js` **56/56**; `test-1-3-15.js` **121/121**; `test-1-5-0.js` (Zona echipei, vouchere) **220/220**; `test-consent-strip.php` și `test-calendar-sezon.php` fără WordPress: toate trec.
+- Verificare independentă a unirii (agent separat). Constatări corectate: o salvare din alt formular (sau dintr-o filă veche) ar fi oprit bannerul și codul Tag Manager pe tăcute → acum se păstrează valorile când rândul „Cookie-uri” nu e trimis; testul 1.9.0 aștepta numărul versiunii scris în el; revenirea la 1.10.1 (nu 1.8.0); nota pentru copiile de test; teste noi pentru cookie-uri împreună cu paginile ușoare.
+- Arhiva: construită de GitHub pe ramura `cookie-consent-1-11-0`, rularea #46509716883, `gradina-ielelor-integration-1.11.0.zip`, 12.408.663 octeți, SHA-256 `215bbdab20a4c20126ac7f45d992297d22c86f590fb39cf8f0d5f809088bd153`; aceeași amprentă la construirea locală cu `tools/build-zip.sh`.
+- Nu se poate testa local: comportamentul real al Google Tag Manager și al Google Analytics după acord (hosturile Google nu sunt accesibile din mediul de testare); se verifică după instalare, din afară (codul lipsește din HTML înainte de acord, bannerul apare) și de proprietară (Analytics → Timp real, după „Accept toate”).
+
 ## 4. Inventarul cookie-urilor (de confirmat)
 Lista de mai jos e făcută din ce se știe din cod și din paginile publice; **trebuie verificată** în browser (F12 → Application → Cookies) pe site-ul live și completată, înainte de a o da juristului.
 
