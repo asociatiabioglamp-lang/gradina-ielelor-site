@@ -41,15 +41,28 @@ check(kept($all, true, false) === array('_ga', '_ga_ABC123XYZ', '_gid', 'sbjs_cu
 check(kept($all, false, true) === array('_fbp', '_fbc', '_gcl_au', '_ttp', 'ttclid', 'wordpress_logged_in_abc', 'woocommerce_items_in_cart', 'woocommerce_cart_hash', 'gtranslate', 'gi_consent', 'PHPSESSID'), 'numai marketing acordat: pleacă `_fbp`, `_fbc`, `_gcl_*`, `_ttp`, `ttclid`, nu și statisticile');
 check(count(kept($all, true, true)) === count($all), 'ambele acordate: pleacă toate');
 
-// ștergerile rămân mereu (altfel un cookie vechi n-ar putea fi șters)
+// ștergerile rămân mereu (altfel un cookie vechi n-ar putea fi șters); așa le scrie PHP însuși: „expires” în trecut ȘI Max-Age=0
 $del = array(
-    'Set-Cookie: _fbp=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; Max-Age=0; path=/',
-    'Set-Cookie: _ga=; expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/',
+    'Set-Cookie: _fbp=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/',            // PHP 8.x
+    'Set-Cookie: _fbp=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; Max-Age=0; path=/',            // PHP 7.4
+    'Set-Cookie: _ga=; expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/',                                // fără Max-Age: „expires” în trecut
     'Set-Cookie: _gcl_au=x; Max-Age=-1; path=/',
-    'Set-Cookie: _fbc=deleted; path=/',
+    'Set-Cookie: _fbc=x; max-age = 0; path=/',
+    'Set-Cookie: _ga_ABC=x; ;MAX-AGE=-5; path=/',
 );
-check(kept($del, false, false) === array('_fbp', '_ga', '_gcl_au', '_fbc'), 'liniile care ȘTERG un cookie (Max-Age ≤ 0, „expires” în trecut, valoarea „deleted”) rămân');
-check(kept(array('Set-Cookie: _fbp=x; expires=' . gmdate('D, d-M-Y H:i:s', time() + 86400) . ' GMT; path=/'), false, false) === array(), '„expires” în viitor + fără acord: se scoate');
+check(count(GI_Consent::filter_cookie_headers($del, false, false)) === count($del), 'liniile care ȘTERG un cookie (Max-Age ≤ 0, sau „expires” real în trecut fără Max-Age) rămân, în toate formele PHP 7.4 și 8.x');
+// ce NU e ștergere (nu trebuie să ocolească filtrul)
+$notdel = array(
+    'Set-Cookie: _fbc=deleted; path=/',                                                                      // „deleted” singur
+    'Set-Cookie: _fbp=x; Max-Age=7776000; expires=Thu, 01 Jan 1970 00:00:01 GMT; path=/',                    // Max-Age hotărăște (RFC 6265): rămâne 90 de zile
+    'Set-Cookie: _fbp=x; expires=1 Jan; path=/',                                                             // dată care nu e dată adevărată
+    'Set-Cookie: _fbp=x; expires=yesterday; path=/',
+    'Set-Cookie: _fbp=x; expires=0000; path=/',
+    'Set-Cookie: _gcl_au=x; Max-Age=0abc; path=/',
+    'Set-Cookie: _ga=x; Max-Age=; path=/',
+    'Set-Cookie: _gid=x; expires=' . gmdate('D, d M Y H:i:s', time() + 86400) . ' GMT; path=/',               // în viitor
+);
+check(GI_Consent::filter_cookie_headers($notdel, false, false) === array(), 'ce NU e ștergere se scoate: „deleted” singur, Max-Age pozitiv cu „expires” vechi, date false („1 Jan”, „yesterday”, „0000”), Max-Age ciudat, „expires” în viitor');
 
 // forme neobișnuite
 check(kept(array('Set-Cookie: _FBP=x; path=/'), false, false) === array('_FBP'), 'numele sunt sensibile la litere mari (`_FBP` nu e `_fbp`): se păstrează');
@@ -63,6 +76,7 @@ check(kept(array('Set-Cookie: _ga_=1', 'Set-Cookie: _gax=1', 'Set-Cookie: __utmz
 check(GI_Consent::choice_from_cookie('1:1:0') === array('stats' => true, 'mkt' => false), 'alegerea 1:1:0');
 check(GI_Consent::choice_from_cookie('1:0:1') === array('stats' => false, 'mkt' => true), 'alegerea 1:0:1');
 check(GI_Consent::choice_from_cookie('1:1:1') === array('stats' => true, 'mkt' => true), 'alegerea 1:1:1');
+check(GI_Consent::choice_from_cookie("1:1:1\n") === array('stats' => false, 'mkt' => false) && GI_Consent::choice_from_cookie('01:1:1') === array('stats' => false, 'mkt' => false), 'ca în consent.js: „1:1:1” cu newline la sfârșit sau „01:1:1” nu acordă nimic');
 check(GI_Consent::choice_from_cookie('') === array('stats' => false, 'mkt' => false), 'fără cookie: nimic acordat');
 check(GI_Consent::choice_from_cookie('2:1:1') === array('stats' => false, 'mkt' => false), 'altă versiune a alegerii: nimic acordat (se întreabă din nou)');
 check(GI_Consent::choice_from_cookie('1:2:1') === array('stats' => false, 'mkt' => false) && GI_Consent::choice_from_cookie('1:1') === array('stats' => false, 'mkt' => false) && GI_Consent::choice_from_cookie('x') === array('stats' => false, 'mkt' => false), 'cookie stricat: nimic acordat');

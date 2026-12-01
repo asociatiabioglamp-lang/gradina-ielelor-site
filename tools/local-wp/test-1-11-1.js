@@ -16,6 +16,7 @@ const MKT = ['_fbc', '_fbp', '_gcl_au'];
 (async () => {
   const api = await request.newContext();
   const cfg = async (q) => (await api.get(BASE + '/?gi_test=c1111_cfg&' + q)).json();
+  const init = await cfg('');
   const st = await cfg('on=1&consent=1');
   ok(st.on && st.consent_enabled === 1, 'pregătire: serverul de probă trimite cookie-uri de marketing și de statistică; bannerul pornit (versiunea pluginului ' + st.versiune + ')');
   const call = async (path, cookie) => {
@@ -49,7 +50,9 @@ const MKT = ['_fbc', '_fbp', '_gcl_au'];
   r = await call('/wp-login.php', null);
   ok(eq(r.set, NEC) && r.all.includes('wordpress_test_cookie'), 'pagina de intrare WordPress: marketingul nu pleacă, iar cookie-ul propriu WordPress (`wordpress_test_cookie`) rămâne (' + r.all.join(', ') + ')');
   r = await call('/wp-admin/admin-ajax.php?action=nu_exista', null);
-  ok(eq(r.set, [...NEC, ...STATS, ...MKT]), 'administrarea (admin-ajax) nu e atinsă: pleacă toate, cum trimit modulele (' + r.set.join(', ') + ')');
+  ok(eq(r.set, NEC), 'admin-ajax (chemat și de vizitatori din pagini publice): marketingul nu pleacă (' + r.set.join(', ') + ')');
+  r = await call('/wp-admin/', null);
+  ok(r.status === 302 && eq(r.set, [...NEC, ...STATS, ...MKT]), 'un ecran real de administrare (redirecționat la autentificare) nu e atins: pleacă toate (' + r.status + ': ' + r.set.join(', ') + ')');
 
   await cfg('consent=0');
   r = await call('/glamping/', null);
@@ -64,7 +67,7 @@ const MKT = ['_fbc', '_fbp', '_gcl_au'];
   ok(/id="gi-cookie"/.test(html) && /<\/html>\s*$/i.test(html.trim()), 'pagina Glamping rămâne întreagă, cu bannerul');
   await rq.dispose();
 
-  await cfg('on=0&consent=1');
+  await cfg('on=0&consent=' + init.consent_enabled);
   const fin = await cfg('');
   ok(!fin.on, 'la sfârșit: steagul de probă oprit');
   await api.dispose();

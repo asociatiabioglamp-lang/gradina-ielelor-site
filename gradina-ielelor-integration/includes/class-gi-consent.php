@@ -281,6 +281,9 @@ final class GI_Consent {
      * se sar (un <script> scris într-un comentariu nu se execută).
      */
     public static function strip_trackers($html) {
+        if (self::enabled()) { // paginile din administrare nu trec pe aici (start_buffer le exclude)
+            self::filter_response_cookies(); // antetele nu au plecat încă (răspunsul e ținut în memorie intermediară); vezi register_cookie_filter()
+        }
         if (!is_string($html) || '' === $html || false === stripos($html, '<html')) {
             return $html;
         }
@@ -374,9 +377,6 @@ final class GI_Consent {
         return $out . substr($html, $pos);
     }
 
-    /* ---------------- memoria serverului (LiteSpeed) ---------------- */
-
-    /** Bannerul, starea implicită și codul containerului stau în HTML-ul păstrat de server: după orice schimbare de setări sau de versiune se șterge tot ce e păstrat. */
     /* ---------------- cookie-uri trimise de SERVER (1.11.1) ---------------- */
 
     /**
@@ -385,14 +385,27 @@ final class GI_Consent {
      * antetele `Set-Cookie` pentru cookie-uri de statistică sau de marketing ale unei categorii neacordate se scot. Nu se atinge niciun alt cookie (autentificare, coș, WooCommerce, limbă...).
      */
     public static function register_cookie_filter() {
-        if (!self::enabled() || is_admin() || wp_doing_cron() || (defined('WP_CLI') && WP_CLI) || !function_exists('header_register_callback')) {
+        if (!self::enabled() || self::is_admin_screen() || wp_doing_cron() || (defined('WP_CLI') && WP_CLI) || !function_exists('header_register_callback') || headers_sent()) {
             return;
         }
+        // Atenție: PHP păstrează UN singur apel de acest fel pe cerere; dacă un alt modul își înregistrează altul după noi, îl înlocuiește pe al nostru. De aceea același filtru rulează
+        // și la golirea memoriei intermediare a bannerului (strip_trackers), care acoperă paginile; apelul de aici acoperă restul (REST, wc-ajax, redirecționări).
         header_register_callback(array(__CLASS__, 'filter_response_cookies'));
+    }
+
+    /** Ecranele reale de administrare (nu admin-ajax.php și admin-post.php, pe care le cheamă și vizitatorii din paginile publice). */
+    private static function is_admin_screen() {
+        if (!is_admin() || wp_doing_ajax()) {
+            return false;
+        }
+        return !(isset($GLOBALS['pagenow']) && 'admin-post.php' === $GLOBALS['pagenow']);
     }
 
     /** Se cheamă chiar înainte de trimiterea antetelor. */
     public static function filter_response_cookies() {
+        if (!function_exists('headers_list') || !function_exists('header_remove') || headers_sent()) {
+            return;
+        }
         $set = array();
         foreach ((array) headers_list() as $line) {
             if (0 === stripos($line, 'Set-Cookie:')) {
@@ -417,7 +430,7 @@ final class GI_Consent {
     /** Alegerea din cookie-ul `gi_consent` („versiune:statistici:marketing”); orice altceva (lipsă, stricat, altă versiune) = nimic acordat. */
     public static function choice_from_cookie($raw) {
         $none = array('stats' => false, 'mkt' => false);
-        if (!is_string($raw) || 1 !== preg_match('~^(\d+):([01]):([01])$~', $raw, $m) || (int) $m[1] !== self::VERSION) {
+        if (!is_string($raw) || 1 !== preg_match('~^(\d+):([01]):([01])$~D', $raw, $m) || $m[1] !== (string) self::VERSION) { // la fel ca în consent.js: fără „\n” la sfârșit, fără zerouri în față
             return $none;
         }
         return array('stats' => '1' === $m[2], 'mkt' => '1' === $m[3]);
@@ -447,19 +460,28 @@ final class GI_Consent {
         return $kept;
     }
 
+    /**
+     * Linia ȘTERGE cookie-ul? Dacă are Max-Age, hotărăște el singur (RFC 6265): ≤ 0 = ștergere. Altfel, un „expires” scris într-un format de dată real și aflat în trecut.
+     * Valoarea „deleted” singură nu e ștergere (setcookie() din PHP pune pentru ștergere și „expires” în trecut, și Max-Age=0).
+     */
     private static function is_deletion($cookie) {
-        if (1 === preg_match('~;\s*max-age\s*=\s*(-?\d+)~i', $cookie, $m) && (int) $m[1] <= 0) {
-            return true;
+        if (1 === preg_match('~;\s*max-age\s*=\s*([^;]*)~i', $cookie, $m)) {
+            $v = trim($m[1]);
+            return 1 === preg_match('~^-?\d+$~', $v) && (int) $v <= 0;
         }
         if (1 === preg_match('~;\s*expires\s*=\s*([^;]+)~i', $cookie, $m)) {
-            $t = strtotime($m[1]);
-            if (false !== $t && $t < time()) {
-                return true;
+            $e = trim($m[1]);
+            if (1 === preg_match('~^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,\s+\d{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[ -]\d{2,4}\s+\d{2}:\d{2}:\d{2}\s+GMT$~i', $e)) {
+                $t = strtotime($e);
+                return false !== $t && $t < time();
             }
         }
-        return 1 === preg_match('~^[^=]*=\s*deleted\s*(?:;|$)~i', $cookie);
+        return false;
     }
 
+    /* ---------------- memoria serverului (LiteSpeed) ---------------- */
+
+    /** Bannerul, starea implicită și codul containerului stau în HTML-ul păstrat de server: după orice schimbare de setări sau de versiune se șterge tot ce e păstrat. */
     public static function purge_cache() {
         do_action('litespeed_purge_all');
     }
