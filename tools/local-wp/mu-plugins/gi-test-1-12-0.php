@@ -30,7 +30,12 @@
  *        incet=1: fiecare cerere durează 0,3 s (ca bugetul să oprească citirea după prima cerere, oricât de repede răspunde serverul local)
  *  - /?gi_test=rz_ssrf             → verificările de adresă și IP ale pluginului, pe exemple fixe
  *  - /?gi_test=rz_lacat            → lacătul citirii: de două ori la rând (a doua oară refuzat), apoi unul expirat (preluat)
- *  - /?gi_test=rz_gazda&h=X        → site-ul principal salvat (ca o copie de test: altă adresă decât aceasta)
+ *  - /?gi_test=rz_gazda&h=X        → site-ul principal (constanta GI_SITE_PRINCIPAL, de la cererea următoare): altă adresă = copie de test
+ *  - /?gi_test=rz_principal        → programarea după site-ul principal de acum (ca la orice pagină) și răspunsul is_primary()
+ *  - /?gi_test=rz_reguli           → regula site-ului principal pe exemple fixe (adresă, mediu WP_ENVIRONMENT_TYPE, constantă)
+ *  - /?gi_test=rz_cron_intarziat&min=20 → citirea la 5 minute „întârziată” cu atâtea minute; min=0 → programată din nou, normal
+ *  - /?gi_test=rz_gata             → la sfârșitul testului: WP-Cron pornește din nou singur (rz_reset îl oprește pe durata testului)
+ *  - /?gi_test=rz_index&sterge=1   → șterge lista comenzilor de pe site (ca la prima instalare: se face în fundal)
  *  - /?gi_test=rz_privat&email=X&act=export|erase → exportul / ștergerea datelor personale, prin filtrele WordPress
  *  - /?gi_test=rz_anulat_vechi&id=N&zile=Z → anularea rezervării la telefon N mutată cu Z zile în urmă (pentru curățenie)
  */
@@ -42,6 +47,16 @@ $gi_test_host = strtolower((string) wp_parse_url((string) get_option('home'), PH
 if (!in_array($gi_test_host, array('127.0.0.1', 'localhost'), true)) {
     return;
 }
+
+// Site-ul principal, prin constanta din wp-config.php (aici: 127.0.0.1, sau ce a cerut testul cu rz_gazda, ca o copie de test).
+if (!defined('GI_SITE_PRINCIPAL')) {
+    define('GI_SITE_PRINCIPAL', (string) get_option('gi_test_rz_gazda', '127.0.0.1'));
+}
+// Cât timp rulează testul (de la rz_reset până la rz_gata), WP-Cron nu pornește singur: testul rulează el programările (rz_cron, rz_zilnic),
+// ca o citire din fundal să nu se amestece în verificări (bugetul, emailurile, avertismentul „programul automat nu a rulat”).
+add_filter('pre_get_ready_cron_jobs', function ($pre) {
+    return get_option('gi_test_rz_cron_oprit') ? array() : $pre;
+});
 
 // Calendarele de test: serverul local de fișiere (9411) și serverul pornit de test (9412).
 add_filter('gi_ical_url_ok', function ($ok, $url) {
@@ -75,7 +90,7 @@ add_filter('pre_wp_mail', function ($null, $atts) {
 add_action('init', function () {
     $t = isset($_GET['gi_test']) ? sanitize_key(wp_unslash($_GET['gi_test'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $all = array('rz_reset', 'rz_comanda', 'rz_stare_comanda', 'rz_sterge_comenzi', 'rz_utilizator', 'rz_sterge_utilizatori', 'rz_nonce', 'rz_emailuri', 'rz_cron', 'rz_dezactivare', 'rz_imbatraneste', 'rz_tabele', 'rz_cauta',
-        'rz_zilnic', 'rz_stare', 'rz_fetch', 'rz_index', 'rz_refresh', 'rz_ssrf', 'rz_lacat', 'rz_gazda', 'rz_privat', 'rz_anulat_vechi');
+        'rz_zilnic', 'rz_stare', 'rz_fetch', 'rz_index', 'rz_refresh', 'rz_ssrf', 'rz_lacat', 'rz_gazda', 'rz_privat', 'rz_anulat_vechi', 'rz_principal', 'rz_reguli', 'rz_cron_intarziat', 'rz_gata');
     if ('' === $t || !in_array($t, $all, true) || !class_exists('GI_Rezervari_Panou')) {
         return;
     }
@@ -90,7 +105,7 @@ add_action('init', function () {
         GI_Rezervari_Panou::maybe_install();
         $wpdb->query("DELETE FROM {$tel}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query("DELETE FROM {$ical}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        foreach (array('gi_ical_setari', 'gi_ical_stare', 'gi_ical_activ', 'gi_ical_gazda', 'gi_ical_manual', 'gi_ical_lacat', 'gi_ical_asteapta', 'gi_rez_conflicte', 'gi_rez_site_index', 'gi_rez_site_coada', 'gi_rez_site_ver', 'gi_rez_pastrare', 'gi_test_rz_emailuri') as $o) {
+        foreach (array('gi_ical_setari', 'gi_ical_stare', 'gi_ical_activ', 'gi_ical_gazda', 'gi_ical_manual', 'gi_ical_lacat', 'gi_ical_asteapta', 'gi_rez_conflicte', 'gi_rez_site_index', 'gi_rez_site_coada', 'gi_rez_site_ver', 'gi_rez_pastrare', 'gi_test_rz_emailuri', 'gi_test_rz_gazda') as $o) {
             delete_option($o);
         }
         delete_transient('gi_ical_lacat');
@@ -100,6 +115,7 @@ add_action('init', function () {
         if (class_exists('GI_Istoric') && GI_Istoric::exists()) {
             $wpdb->query($wpdb->prepare('DELETE FROM ' . GI_Istoric::table() . ' WHERE actiune LIKE %s', 'rezervare\_%')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         }
+        update_option('gi_test_rz_cron_oprit', '1', false); // WP-Cron nu pornește singur cât rulează testul
         echo wp_json_encode(array('ok' => true, 'tabele' => GI_Rezervari_Panou::exists(), 'azi' => wp_date('Y-m-d')));
     } elseif ('rz_comanda' === $t) {
         $order = wc_create_order();
@@ -251,6 +267,10 @@ add_action('init', function () {
         $idx = GI_Rezervari_Panou::site_index_rebuild();
         echo wp_json_encode(array('curatate' => $n, 'comenzi' => count($idx['comenzi'])));
     } elseif ('rz_index' === $t) {
+        if ('1' === $q('sterge')) {
+            delete_option(GI_Rezervari_Panou::SITE_INDEX);
+            wp_clear_scheduled_hook(GI_Rezervari_Panou::INDEX_EVENT);
+        }
         $idx = get_option(GI_Rezervari_Panou::SITE_INDEX);
         echo wp_json_encode(array('exista' => is_array($idx), 'comenzi' => is_array($idx) ? $idx['comenzi'] : array(), 'coada' => get_option(GI_Rezervari_Panou::SITE_QUEUE, array()), 'programat' => (bool) wp_next_scheduled(GI_Rezervari_Panou::INDEX_EVENT)));
     } elseif ('rz_refresh' === $t) {
@@ -267,7 +287,7 @@ add_action('init', function () {
         echo wp_json_encode($r);
     } elseif ('rz_ssrf' === $t) {
         $ips = array();
-        foreach (array('8.8.8.8', '2a00:1450:4001::1', '127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '100.127.255.254', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fc12::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', '64:ff9b::a9fe:a9fe', 'nu-e-ip') as $ip) {
+        foreach (array('8.8.8.8', '2a00:1450:4001::1', '127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '100.127.255.254', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fc12::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', '::8.8.8.8', '::ffff:0:8.8.8.8', '2002:c0a8:101::1', 'fec0::1', '64:ff9b::a9fe:a9fe', '64:ff9b::808:808', 'nu-e-ip') as $ip) {
             $ips[$ip] = GI_Ical::ip_public($ip);
         }
         $urls = array();
@@ -292,9 +312,35 @@ add_action('init', function () {
         GI_Ical::unlock();
         echo wp_json_encode(array('primul' => $a, 'al_doilea' => $b, 'expirat_preluat' => $c, 'dupa_preluare' => $d, 'ramas' => (bool) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = %s", GI_Ical::LOCK))));
     } elseif ('rz_gazda' === $t) {
-        update_option(GI_Ical::HOST, $q('h'), false);
+        update_option('gi_test_rz_gazda', $q('h'), false); // GI_SITE_PRINCIPAL, de la cererea următoare
+        echo wp_json_encode(array('ok' => true));
+    } elseif ('rz_principal' === $t) {
         GI_Ical::ensure_cron();
-        echo wp_json_encode(array('principal' => GI_Ical::is_primary(), 'programat' => (bool) wp_next_scheduled(GI_Ical::CRON)));
+        echo wp_json_encode(array('principal' => GI_Ical::is_primary(), 'programat' => (bool) wp_next_scheduled(GI_Ical::CRON), 'constanta' => GI_SITE_PRINCIPAL));
+    } elseif ('rz_reguli' === $t) {
+        $cases = array(
+            'gradina-ielelor.ro|production|gradina-ielelor.ro', 'www.gradina-ielelor.ro|production|gradina-ielelor.ro', 'gradina-ielelor.ro||gradina-ielelor.ro',
+            'staging.gradina-ielelor.ro|production|gradina-ielelor.ro', 'copie.example.ro|production|gradina-ielelor.ro', 'gradina-ielelor.ro|staging|gradina-ielelor.ro',
+            'gradina-ielelor.ro|development|gradina-ielelor.ro', 'gradina-ielelor.ro|local|gradina-ielelor.ro', 'nou-domeniu.ro|production|nou-domeniu.ro', 'gradina-ielelor.ro|production|',
+        );
+        $out = array();
+        foreach ($cases as $c) {
+            $x = explode('|', $c);
+            $out[$c] = GI_Ical::primary_rule($x[0], $x[1], $x[2]);
+        }
+        echo wp_json_encode(array('reguli' => $out, 'implicit' => GI_Ical::MAIN_HOST));
+    } elseif ('rz_cron_intarziat' === $t) {
+        $min = (int) $q('min', '0');
+        wp_clear_scheduled_hook(GI_Ical::CRON);
+        if ($min > 0) {
+            wp_schedule_event(time() - $min * MINUTE_IN_SECONDS, GI_Ical::SCHEDULE, GI_Ical::CRON);
+        } else {
+            GI_Ical::ensure_cron();
+        }
+        echo wp_json_encode(array('programat' => (int) wp_next_scheduled(GI_Ical::CRON), 'acum' => time()));
+    } elseif ('rz_gata' === $t) {
+        delete_option('gi_test_rz_cron_oprit');
+        echo wp_json_encode(array('ok' => true));
     } elseif ('rz_privat' === $t) {
         $key = 'gradina-ielelor-rezervari';
         $list = 'erase' === $q('act') ? apply_filters('wp_privacy_personal_data_erasers', array()) : apply_filters('wp_privacy_personal_data_exporters', array());

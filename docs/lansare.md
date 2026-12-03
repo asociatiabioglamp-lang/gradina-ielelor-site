@@ -438,6 +438,8 @@ Revenirea din secțiunea 8. Întâi revii, apoi analizăm.
 
 Alegi **R1** dacă e urgent (ceva important nu merge) și **R2** dacă vrei să revii doar la o pagină. Ambele sunt **[TU]**, în WordPress admin, pe site-ul unde a apărut problema.
 
+**Nu folosi «Șterge» la modul: șterge definitiv rezervările de la telefon. Pentru revenire folosește pașii R1–R4.** (De la 1.12.0, ștergerea pluginului din **Module** șterge și rezervările la telefon și notele din Zona echipei → Rezervări; R1–R4 nu le ating.)
+
 ### R1. Oprește pluginul (1–2 minute, revine tot designul vechi)
 1. **Module (Plugins)** → la „Grădina Ielelor — Site + BRW” → **Dezactivează (Deactivate)**.
 2. Golește cache-ul (pasul A8) și verifică pagina principală într-o fereastră privată: trebuie să apară designul vechi.

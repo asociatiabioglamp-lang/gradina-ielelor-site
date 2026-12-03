@@ -19,8 +19,9 @@
  * Siguranță: numai https (și la redirecționări, cel mult 2), adresa trebuie să ducă la un server din internet (nu în rețeaua internă:
  * 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, IPv6 ULA și link-local), verificat pe IP-ul găsit chiar la citire.
  *
- * Copie de test (staging): calendarele se citesc singure și pleacă emailuri numai pe site-ul principal (adresa salvată la setări, azi
- * gradina-ielelor.ro, și mediul „production”). Pe o copie, administratorul poate citi manual, dar emailurile nu pleacă niciodată.
+ * Copie de test (staging): calendarele se citesc singure și pleacă emailuri numai pe site-ul principal: adresa gradina-ielelor.ro (sau
+ * www.), fixă în cod, sau cea din constanta GI_SITE_PRINCIPAL din wp-config.php, și numai dacă WordPress nu e marcat ca mediu de test
+ * (WP_ENVIRONMENT_TYPE staging, development sau local). Pe o copie, administratorul poate citi manual, dar emailurile nu pleacă niciodată.
  *
  * Ce se păstrează: pentru fiecare perioadă ocupată din calendar, unitatea, sosirea, plecarea, felul („rezervare” la Airbnb „Reserved”, „blocare” la
  * Airbnb „Not available”, „ocupat” la Booking „CLOSED - Not available”, unde nu se poate ști) și UID-ul din calendar. Descrierea evenimentului
@@ -41,7 +42,8 @@ final class GI_Ical {
     const SETTINGS = 'gi_ical_setari';
     const STATE = 'gi_ical_stare';
     const ACTIVE = 'gi_ical_activ';
-    const HOST = 'gi_ical_gazda';
+    /** Site-ul principal, fix (fără „www.”). Altul numai prin constanta GI_SITE_PRINCIPAL din wp-config.php (de ex. la mutarea pe alt domeniu). */
+    const MAIN_HOST = 'gradina-ielelor.ro';
     const MANUAL = 'gi_ical_manual';
     const CRON = 'gi_rezervari_ical';
     const SCHEDULE = 'gi_5min';
@@ -92,19 +94,24 @@ final class GI_Ical {
         return self::norm_host(wp_parse_url(home_url(), PHP_URL_HOST));
     }
 
-    /** Site-ul principal, salvat la setări (azi gradina-ielelor.ro). */
+    /**
+     * Site-ul principal: gradina-ielelor.ro, sau ce scrie în constanta GI_SITE_PRINCIPAL din wp-config.php
+     * (define('GI_SITE_PRINCIPAL', 'alt-domeniu.ro'); cu '' niciun site nu e principal). NU se salvează din pagină: o copie (staging,
+     * clonă Softaculous) nu poate deveni principală doar pentru că acolo s-au făcut întâi setările.
+     */
     public static function main_host() {
-        return self::norm_host(get_option(self::HOST, ''));
+        return self::norm_host(defined('GI_SITE_PRINCIPAL') ? (string) GI_SITE_PRINCIPAL : self::MAIN_HOST);
     }
 
-    /**
-     * E site-ul principal? Numai acolo se citesc calendarele singure și pleacă emailuri. O copie (staging) are altă adresă sau
-     * e marcată ca mediu de test (WP_ENVIRONMENT_TYPE).
-     */
+    /** Regula, separat (pentru test): adresa site-ului e cea principală și mediul nu e marcat ca test (staging, development, local). */
+    public static function primary_rule($host, $env, $main) {
+        $main = self::norm_host($main);
+        return '' !== $main && self::norm_host($host) === $main && !in_array((string) $env, array('staging', 'development', 'local'), true);
+    }
+
+    /** E site-ul principal? Numai acolo se citesc calendarele singure și pleacă emailuri. */
     public static function is_primary() {
-        $main = self::main_host();
-        $ok = '' !== $main && self::host_now() === $main && 'production' === wp_get_environment_type();
-        return (bool) apply_filters('gi_ical_site_principal', $ok);
+        return (bool) apply_filters('gi_ical_site_principal', self::primary_rule(self::host_now(), wp_get_environment_type(), self::main_host()));
     }
 
     /* ---------- Programarea (WP-Cron) ---------- */
@@ -145,15 +152,19 @@ final class GI_Ical {
         self::release_held();
     }
 
-    /** Emailurile ținute pentru zilele închise noi pe Booking (vezi GI_Rezervari_Panou::HELD), chiar dacă acum nu s-a citit nimic. */
+    /**
+     * Emailurile ținute pentru zilele închise noi pe Booking (vezi GI_Rezervari_Panou::HELD), chiar dacă acum nu s-a citit nimic.
+     * Sub același lacăt ca citirea; dacă e ocupat, rămân pentru rularea următoare.
+     */
     private static function release_held() {
-        if (!get_option(GI_Rezervari_Panou::HELD)) {
+        if (!get_option(GI_Rezervari_Panou::HELD) || !self::lock()) {
             return;
         }
         $rows = GI_Rezervari_Panou::settle_new(array());
         if ($rows) {
             self::notify_new($rows);
         }
+        self::unlock();
     }
 
     /* ---------- Setări (numai administratorul) ---------- */
@@ -220,7 +231,8 @@ final class GI_Ical {
 
     /**
      * Un IP din internet (nu din rețeaua internă)? Refuză: 0/8, 10/8, 100.64/10, 127/8, 169.254/16, 172.16/12, 192.0.0/24, 192.168/16, 198.18/15,
-     * 224/4 și mai sus; IPv6: ::, ::1, fc00::/7 (ULA), fe80::/10 (link-local), ff00::/8, și IPv4 ascuns în IPv6 (::ffff:a.b.c.d, 64:ff9b::/96).
+     * 224/4 și mai sus; IPv6: ::, ::1, fc00::/7 (ULA), fe80::/10 (link-local), fec0::/10 (site-local), ff00::/8, 2001:db8::/32, 2002::/16 (6to4),
+     * și IPv4 ascuns în IPv6: ::ffff:a.b.c.d, ::a.b.c.d și ::ffff:0:a.b.c.d (toate refuzate), 64:ff9b::/96 (NAT64, după IPv4-ul din el).
      */
     public static function ip_public($ip) {
         $ip = trim((string) $ip, '[] ');
@@ -229,10 +241,12 @@ final class GI_Ical {
             return false;
         }
         if (16 === strlen($bin)) {
-            if (0 === strncmp($bin, str_repeat("\0", 10) . "\xff\xff", 12) || 0 === strncmp($bin, "\x00\x64\xff\x9b" . str_repeat("\0", 8), 12)) {
-                return self::ip_public(inet_ntop(substr($bin, 12))); // IPv4 scris ca IPv6
+            if (0 === strncmp($bin, "\x00\x64\xff\x9b" . str_repeat("\0", 8), 12)) {
+                return self::ip_public(inet_ntop(substr($bin, 12))); // NAT64: după IPv4-ul din el
             }
-            foreach (array(array('::', 128), array('::1', 128), array('fc00::', 7), array('fe80::', 10), array('ff00::', 8), array('2001:db8::', 32)) as $net) {
+            // ::/96 (::a.b.c.d, inclusiv :: și ::1), ::ffff:0:0/96 (::ffff:a.b.c.d) și ::ffff:0:0:0/96: un IPv4 scris ca IPv6, pe care sistemul
+            // îl poate trimite ca IPv4 oriunde (și în rețeaua internă); nu e nevoie de el pentru Airbnb sau Booking.
+            foreach (array(array('::', 96), array('::ffff:0:0', 96), array('::ffff:0:0:0', 96), array('fc00::', 7), array('fe80::', 10), array('fec0::', 10), array('ff00::', 8), array('2001:db8::', 32), array('2002::', 16)) as $net) {
                 if (self::in_net($bin, inet_pton($net[0]), $net[1])) {
                     return false;
                 }
@@ -317,7 +331,7 @@ final class GI_Ical {
      *
      * @return array{errors:string[],warnings:string[],changes:string[]}
      */
-    public static function save_settings($urls, $remove, $email, $emails_on, $make_main = false) {
+    public static function save_settings($urls, $remove, $email, $emails_on) {
         $old = self::settings();
         $new = $old;
         $errors = array();
@@ -368,12 +382,6 @@ final class GI_Ical {
             $changes[] = $new['emailuri'] ? 'emailuri pornite' : 'emailuri oprite';
         }
         update_option(self::SETTINGS, $new, false);
-        if ('' === self::main_host() || ($make_main && self::main_host() !== self::host_now())) {
-            if ('' !== self::main_host()) {
-                $changes[] = 'site principal: ' . self::host_now();
-            }
-            update_option(self::HOST, self::host_now(), false);
-        }
         update_option(self::ACTIVE, self::feeds() ? '1' : '0', true);
         self::ensure_cron();
         return array('errors' => $errors, 'warnings' => $warnings, 'changes' => $changes);
@@ -526,15 +534,15 @@ final class GI_Ical {
             $state[$id] = $st;
         }
         update_option(self::STATE, $state, false);
+        if ($out['citite'] || $out['erori']) {
+            // Tot sub lacăt: altă citire (alt coleg, programarea) nu poate trimite aceleași emailuri în paralel.
+            $rows = GI_Rezervari_Panou::settle_new($new_ids);
+            if ($rows) {
+                self::notify_new($rows);
+            }
+            GI_Rezervari_Panou::check_conflicts(true);
+        }
         self::unlock();
-        if (!$out['citite'] && !$out['erori']) {
-            return $out; // toate erau citite de curând (sau în pauză): nimic de verificat
-        }
-        $rows = GI_Rezervari_Panou::settle_new($new_ids);
-        if ($rows) {
-            self::notify_new($rows);
-        }
-        GI_Rezervari_Panou::check_conflicts(true);
         return $out;
     }
 

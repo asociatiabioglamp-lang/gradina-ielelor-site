@@ -206,8 +206,8 @@ const server = http.createServer((req, res) => {
   t = await text(ap);
   ok(/Booking pentru Glamping 2 \(nu răspunde\)/.test(t) && /Booking pentru Glamping 4 \(adresa duce într-o rețea internă, nu o citim\)/.test(t), 'panou: mesajele clare pentru DNS și pentru rețeaua internă');
   const ssrf = await api(A.ctx, 'rz_ssrf');
-  ok(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '64:ff9b::a9fe:a9fe'].every((ip) => ssrf.ip[ip] === false) && ssrf.ip['8.8.8.8'] && ssrf.ip['2a00:1450:4001::1'] && ssrf.ip['::ffff:8.8.8.8'],
-    'IP-uri: refuzate loopback, private, 169.254/16, 100.64/10, IPv6 ULA și link-local (și IPv4 ascuns în IPv6); permise cele din internet');
+  ok(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', 'fec0::1', '2002:c0a8:101::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', '::8.8.8.8', '::ffff:0:8.8.8.8', '64:ff9b::a9fe:a9fe'].every((ip) => ssrf.ip[ip] === false) && ssrf.ip['8.8.8.8'] && ssrf.ip['2a00:1450:4001::1'] && ssrf.ip['64:ff9b::808:808'],
+    'IP-uri: refuzate loopback, private, 169.254/16, 100.64/10, IPv6 ULA, link-local, site-local (fec0::/10), 6to4 (2002::/16) și orice IPv4 scris ca IPv6 (::ffff:…, ::a.b.c.d); permise cele din internet');
   ok(ssrf.url['https://www.airbnb.com/calendar/ical/1.ics?s=x'] && !ssrf.url['http://www.airbnb.com/calendar/ical/1.ics'] && !ssrf.url['https://www.airbnb.com:8443/x.ics'] && !ssrf.url['https://user:p@www.airbnb.com/x.ics'] && ssrf.url['https://dns.gi-test.invalid/cal.ics'],
     'forma linkului: numai https, portul 443, fără utilizator și parolă; fără întrebare la DNS');
   ok(Object.values(ssrf.fetch).join(',') === 'blocat,blocat,blocat,retea,blocat,blocat', 'citire: 169.254…, 10…, fd00::, [::1] refuzate pe IP-ul găsit la citire; DNS fără răspuns = rețea');
@@ -247,6 +247,13 @@ const server = http.createServer((req, res) => {
   ok((await api(A.ctx, 'rz_cauta&q=4321')).ical === 0 && (await api(A.ctx, 'rz_cauta&q=HMTEST')).optiuni.length === 0, 'descrierea din calendar (linkul rezervării, cifrele telefonului) nu se păstrează');
   const cron = await api(A.ctx, 'rz_stare');
   ok(cron.programat === 'gi_5min' && cron.interval === 300 && cron.activ === '1' && cron.principal && cron.zilnic, 'citirea la 5 minute (WP-Cron „gi_5min”) și curățenia zilnică sunt programate; acesta e site-ul principal');
+  const rules = await api(A.ctx, 'rz_reguli');
+  const rr = rules.reguli;
+  ok(rules.implicit === 'gradina-ielelor.ro' && rr['gradina-ielelor.ro|production|gradina-ielelor.ro'] && rr['www.gradina-ielelor.ro|production|gradina-ielelor.ro'] && rr['nou-domeniu.ro|production|nou-domeniu.ro']
+    && !rr['staging.gradina-ielelor.ro|production|gradina-ielelor.ro'] && !rr['copie.example.ro|production|gradina-ielelor.ro'] && !rr['gradina-ielelor.ro|staging|gradina-ielelor.ro']
+    && !rr['gradina-ielelor.ro|development|gradina-ielelor.ro'] && !rr['gradina-ielelor.ro|local|gradina-ielelor.ro'] && !rr['gradina-ielelor.ro|production|'],
+    'site-ul principal: numai gradina-ielelor.ro (cu sau fără www) sau cel din GI_SITE_PRINCIPAL; o altă adresă (staging, clonă Softaculous) sau un mediu staging / development / local nu e principal');
+  ok(await ap.locator('input[name="principal"]').count() === 0, 'setări: site-ul principal nu se alege din pagină (nici o bifă „acesta e site-ul principal”)');
   const lock = await api(A.ctx, 'rz_lacat');
   ok(lock.primul && !lock.al_doilea && lock.expirat_preluat && !lock.dupa_preluare && !lock.ramas, 'lacătul citirii: atomic (a doua cerere e refuzată), cel expirat se preia, apoi dispare');
   touch(FILES.g1);
@@ -348,7 +355,9 @@ const server = http.createServer((req, res) => {
   ok(/Maria Telefonescu · 3 persoane/.test(t) && /plătit avans 450 lei/.test(t) && /vin cu un câine/.test(t), 'Următoarele 14 zile: rezervarea la telefon cu persoane, plată, sumă (administrator) și notă');
   ok(/ocupat \(Booking\): rezervare sau zile blocate\?/.test(t), 'Următoarele 14 zile: zilele închise pe Booking fără altă rezervare apar ca „ocupat (Booking)”');
   ok(!/Not available/.test(t) && await ap.locator('.gi-rz-item').filter({ hasText: 'Bungalow 2' }).filter({ hasText: 'Airbnb' }).count() === 0, 'Următoarele 14 zile: zilele blocate pe Airbnb nu apar ca rezervări');
-  ok(await ap.locator('.gi-rz-item').filter({ hasText: 'Bungalow 1' }).count() === 1 && await ap.locator('.gi-rz-item').filter({ hasText: 'Glamping 1' }).filter({ hasText: 'Booking' }).count() === 0, 'Următoarele 14 zile: închiderile Booking peste rezervări (Bungalow 1, Glamping 1) nu sunt sosiri în plus');
+  const b1 = ap.locator('.gi-rz-item').filter({ hasText: 'Bungalow 1' });
+  ok(await b1.count() === 2 && await b1.filter({ hasText: 'Booking' }).locator('.gi-rz-verifica-tag').count() === 1 && await ap.locator('.gi-rz-item').filter({ hasText: 'Glamping 1' }).filter({ hasText: 'Booking' }).count() === 0,
+    'Următoarele 14 zile: zilele închise pe Booking mai lungi decât rezervarea de pe site (Bungalow 1) apar, cu eticheta „Verifică”; oglinda rezervărilor Airbnb (Glamping 1) nu apare');
   ok(await noHScroll(ap), 'Următoarele 14 zile (390 px): fără derulare pe orizontală');
 
   // ---------- Ocupare ----------
@@ -696,10 +705,16 @@ const server = http.createServer((req, res) => {
   await api(A.ctx, 'rz_emailuri');
   writeIcs(FILES.g3b, [{ uid: 'b-g3-1@booking.com', sum: 'CLOSED - Not available', s: d(3), p: d(4), tzid: true }, { uid: 'b-g3-trecut@booking.com', sum: 'CLOSED - Not available', s: d(-5), p: d(-3) }, { uid: 'b-g3-nou@booking.com', sum: 'CLOSED - Not available', s: d(40), p: d(42) }]);
   writeIcs(FILES.g1b, [{ uid: 'b-g1-1@booking.com', sum: 'CLOSED - Not available', s: d(0), p: d(5) }, { uid: 'b-g1-2@booking.com', sum: 'CLOSED - Not available', s: d(8), p: d(10) }, { uid: 'b-g1-3@booking.com', sum: 'CLOSED - Not available', s: d(44), p: d(46) }]);
+  writeIcs(FILES.b1b, [{ uid: 'b-b1-1@booking.com', sum: 'CLOSED - Not available', s: d(6), p: d(9) }, { uid: 'b-b1-nou@booking.com', sum: 'CLOSED - Not available', s: d(36), p: d(38) }]);
   await api(A.ctx, 'rz_imbatraneste&sec=120');
   await api(A.ctx, 'rz_refresh&varsta=0&manual=1');
   tab = await api(A.ctx, 'rz_tabele');
   ok((await api(A.ctx, 'rz_emailuri')).emailuri.length === 0 && tab.ical.some((x) => x.sosire === d(40) && !x.vazut), 'Booking: zilele închise noi sunt „Nou” în panou, dar emailul așteaptă (poate e doar oglinda unei rezervări Airbnb care încă n-a apărut în exportul Airbnb)');
+  // Echipa completează una dintre ele („zile blocate de noi”) înainte să treacă cele 15 minute: pentru ea nu mai pleacă email.
+  const b1new = tab.ical.find((x) => x.sursa === 'booking' && x.unitate === 'bungalow-1' && x.sosire === d(36));
+  await ap.goto(REZ + 'x-' + b1new.cheie + '/', { waitUntil: 'load' });
+  await ap.check('input[name="tip_echipa"][value="blocare"]');
+  await submit(ap, '.gi-rz-form button[type="submit"]');
   writeIcs(FILES.g1, [
     { uid: 'a-g1-1@airbnb.com', sum: 'Reserved', s: d(0), p: d(3) },
     { uid: 'a-g1-5@airbnb.com', sum: 'Reserved', s: d(3), p: d(5) },
@@ -712,15 +727,32 @@ const server = http.createServer((req, res) => {
   mails = (await api(A.ctx, 'rz_emailuri')).emailuri;
   tab = await api(A.ctx, 'rz_tabele');
   const body = mails.length ? mails[0].subject + '\n' + mails[0].message : '';
-  ok(mails.length === 1 && /Rezervare nouă pe Airbnb: Glamping 1, /.test(body) && /Zile ocupate noi pe Booking \(rezervare sau blocare\): Glamping 3, /.test(body) && !/Booking \(rezervare sau blocare\): Glamping 1/.test(body),
-    'după 15 minute: email pentru zilele închise pe Booking care nu acoperă nicio rezervare (Glamping 3), nu și pentru cele care s-au dovedit oglinda rezervării Airbnb venite între timp (Glamping 1)');
+  ok(mails.length === 1 && /Rezervare nouă pe Airbnb: Glamping 1, /.test(body) && /Zile ocupate noi pe Booking \(rezervare sau blocare\): Glamping 3, /.test(body) && !/Booking \(rezervare sau blocare\): Glamping 1/.test(body) && !/Bungalow 1/.test(body),
+    'după 15 minute: email pentru zilele închise pe Booking care nu acoperă nicio rezervare (Glamping 3); nu și pentru oglinda rezervării Airbnb venite între timp (Glamping 1), nici pentru cele deja completate de echipă (Bungalow 1)');
   ok(tab.ical.some((x) => x.sursa === 'booking' && x.sosire === d(44) && x.vazut), 'zilele închise pe Booking înaintea rezervării Airbnb pe care o oglindesc: „Nou” dispare când vine rezervarea');
   await ap.goto(REZ, { waitUntil: 'load' });
   await submit(ap, 'button:has-text("Am văzut")');
 
+  // ---------- Fără lista comenzilor de pe site (prima instalare): nu se trag concluzii și nu pleacă emailuri ----------
+  await api(A.ctx, 'rz_emailuri');
+  await api(A.ctx, 'rz_index&sterge=1');
+  writeIcs(FILES.b2a, [{ uid: 'a-b2-2@airbnb.com', sum: 'Not available', s: d(5), p: d(7) }, { uid: 'a-b2-8@airbnb.com', sum: 'Reserved', s: d(55), p: d(57) }]);
+  await api(A.ctx, 'rz_imbatraneste&sec=120');
+  await api(A.ctx, 'rz_refresh&varsta=0&manual=1');
+  const noIdx = await api(A.ctx, 'rz_index');
+  ok(!noIdx.exista && noIdx.programat && (await api(A.ctx, 'rz_emailuri')).emailuri.length === 0 && (await api(A.ctx, 'rz_tabele')).ical.some((x) => x.sosire === d(55) && !x.vazut),
+    'fără lista comenzilor de pe site: calendarele se citesc (rezervarea nouă e „Nou”), lista se cere în fundal, dar nu pleacă emailuri și nu se caută rezervări duble');
+  await api(A.ctx, 'rz_zilnic');
+  await api(A.ctx, 'rz_imbatraneste&sec=120');
+  await api(A.ctx, 'rz_cron');
+  ok((await api(A.ctx, 'rz_index')).exista && (await api(A.ctx, 'rz_emailuri')).emailuri.length === 0, 'după ce lista se face în fundal: nu pleacă dintr-odată emailurile adunate între timp');
+
   // ---------- Copie de test (staging): fără citiri singure și fără emailuri ----------
-  const g = await api(A.ctx, 'rz_gazda&h=gradina-ielelor.ro');
-  ok(!g.principal && !g.programat, 'copie de test (site principal: gradina-ielelor.ro): citirea la 5 minute nu mai e programată');
+  await api(A.ctx, 'rz_gazda&h=gradina-ielelor.ro');
+  const g = await api(A.ctx, 'rz_principal');
+  ok(!g.principal && !g.programat && g.constanta === 'gradina-ielelor.ro', 'copie de test (adresa 127.0.0.1, site principal gradina-ielelor.ro din GI_SITE_PRINCIPAL): citirea la 5 minute nu mai e programată');
+  await ap.goto(REZ + 'setari/', { waitUntil: 'load' });
+  ok(/Copie de test: site-ul principal e gradina-ielelor\.ro, acesta e 127\.0\.0\.1\./.test(await text(ap)) && await ap.locator('input[name="principal"]').count() === 0, 'copie de test, setări: spune care e site-ul principal; nu se poate face principală din pagină');
   await api(A.ctx, 'rz_emailuri');
   writeIcs(FILES.g1, [
     { uid: 'a-g1-1@airbnb.com', sum: 'Reserved', s: d(0), p: d(3) },
@@ -742,7 +774,9 @@ const server = http.createServer((req, res) => {
   await submit(ap, 'button:has-text("Actualizează acum")');
   const g6 = (await api(A.ctx, 'rz_tabele')).ical.find((x) => x.sosire === d(12) && x.unitate === 'glamping-1');
   ok(!!g6 && !g6.vazut && (await api(A.ctx, 'rz_emailuri')).emailuri.length === 0, 'copie de test: administratorul citește manual (rezervarea nouă apare, „Nou”), dar niciun email');
-  ok((await api(A.ctx, 'rz_gazda&h=127.0.0.1')).principal, 'înapoi pe site-ul principal');
+  await api(A.ctx, 'rz_gazda&h=127.0.0.1');
+  const back = await api(A.ctx, 'rz_principal');
+  ok(back.principal && back.programat, 'înapoi pe site-ul principal: citirea la 5 minute, programată din nou');
   await submit(ap, 'button:has-text("Am văzut")');
 
   // ---------- Emailurile se pot opri ----------
@@ -754,6 +788,16 @@ const server = http.createServer((req, res) => {
   await api(A.ctx, 'rz_imbatraneste&sec=300');
   await api(A.ctx, 'rz_cron');
   ok((await api(A.ctx, 'rz_emailuri')).emailuri.length === 0 && (await api(A.ctx, 'rz_tabele')).ical.some((x) => x.sosire === d(15) && !x.vazut), 'emailurile oprite din setări: rezervarea nouă e „Nou” în panou, fără email (citirea programată, ca WP-Cron)');
+
+  // ---------- Programul automat (WP-Cron) întârziat: o notă liniștită pentru administrator ----------
+  await api(A.ctx, 'rz_cron_intarziat&min=20');
+  await ap.goto(REZ, { waitUntil: 'load' });
+  ok(/Programul automat al site-ului nu a rulat de 2\d de minute: vezi pasul cu cron din ghid/.test(await text(ap)), 'WP-Cron întârziat (citirea la 5 minute, de 20 de minute): administratorul vede nota, cu trimitere la pasul cu cron din ghid');
+  await R.p.goto(REZ, { waitUntil: 'load' });
+  ok(!/Programul automat/.test(await text(R.p)), 'nota despre WP-Cron: numai la administrator (Recepția nu o vede)');
+  await api(A.ctx, 'rz_cron_intarziat&min=0');
+  await ap.goto(REZ, { waitUntil: 'load' });
+  ok(!/Programul automat/.test(await text(ap)), 'WP-Cron la timp: fără notă');
 
   // ---------- Dezactivarea pluginului ----------
   const deact = await api(A.ctx, 'rz_dezactivare');
@@ -776,6 +820,7 @@ const server = http.createServer((req, res) => {
   await api(A.ctx, 'rz_sterge_comenzi');
   await api(A.ctx, 'rz_sterge_utilizatori');
   await api(A.ctx, 'rz_emailuri');
+  await api(A.ctx, 'rz_gata'); // WP-Cron pornește din nou singur
   for (const f of Object.values(FILES)) { try { fs.unlinkSync(path.join(ICS_DIR, f)); } catch (e) { /* deja șters */ } }
   fs.rmSync(TMP, { recursive: true, force: true });
   const left = await api(A.ctx, 'rz_tabele');

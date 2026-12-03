@@ -553,6 +553,12 @@ final class GI_Rezervari_Panou {
         return (array) self::save_index($idx, $before)['comenzi'];
     }
 
+    /** Există lista comenzilor de pe site (sau s-a putut face acum, în fundal)? Fără ea nu se trag concluzii și nu pleacă emailuri. */
+    private static function index_ready() {
+        self::site_index();
+        return !self::$index_missing;
+    }
+
     /** Lista întreagă a șederilor de pe site, din nou (în fundal: zilnic și la prima folosire). */
     public static function site_index_rebuild() {
         if (!function_exists('wc_get_orders') || !class_exists('GI_Rezervari')) {
@@ -571,6 +577,7 @@ final class GI_Rezervari_Panou {
             }
         }
         update_option(self::SITE_QUEUE, array(), false);
+        wp_clear_scheduled_hook(self::INDEX_EVENT); // lista e gata: prima citire cerută de o pagină nu mai e nevoie
         return self::save_index(array('v' => self::INDEX_VERSION, 'citit' => $now, 'complet' => $now, 'comenzi' => $map), $before);
     }
 
@@ -947,8 +954,8 @@ final class GI_Rezervari_Panou {
      * nu se trimite nimic (cele existente se văd în panou).
      */
     public static function check_conflicts($notify) {
-        if (!self::exists()) {
-            return;
+        if (!self::exists() || !self::index_ready()) {
+            return; // fără lista comenzilor de pe site, rezervările duble „noi” ar fi greșite (și ar pleca toate odată, după refacerea ei)
         }
         $today = self::today();
         $c = self::conflicts(self::bookings($today, self::add_days($today, 400), false));
@@ -991,8 +998,8 @@ final class GI_Rezervari_Panou {
      */
     public static function settle_new($ids) {
         global $wpdb;
-        if (!self::exists()) {
-            return array();
+        if (!self::exists() || !self::index_ready()) {
+            return array(); // fără lista comenzilor de pe site nu se știe ce e oglindă: nu se anunță nimic acum
         }
         $table = self::table_ical();
         $now_ts = time();
@@ -1003,7 +1010,7 @@ final class GI_Rezervari_Panou {
         $held_rows = array();
         if ($held) {
             $in = implode(',', array_map('intval', array_keys($held)));
-            $held_rows = (array) $wpdb->get_results("SELECT id, sursa, unitate, sosire, plecare, clasa, activ FROM {$table} WHERE id IN ({$in})"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $held_rows = (array) $wpdb->get_results("SELECT id, sursa, unitate, sosire, plecare, clasa, activ, vazut, modificat, tip_echipa FROM {$table} WHERE id IN ({$in})"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         }
         $out = array();
         if ($unseen || $held_rows) {
@@ -1043,8 +1050,8 @@ final class GI_Rezervari_Panou {
                 if (!isset($held[$id]) || !isset($held_before[$id])) {
                     continue; // tocmai scos (oglindă) sau tocmai pus
                 }
-                if (!(int) $r->activ || (string) $r->plecare <= $today || isset($mirror[$id])) {
-                    unset($held[$id]); // a dispărut din calendar, s-a terminat sau e oglinda unei rezervări: fără email
+                if (!(int) $r->activ || (string) $r->plecare <= $today || isset($mirror[$id]) || null !== $r->vazut || null !== $r->modificat || '' !== (string) $r->tip_echipa) {
+                    unset($held[$id]); // a dispărut din calendar, s-a terminat, e oglinda unei rezervări sau echipa a văzut-o / completat-o: fără email
                 } elseif ($now_ts - $held[$id] >= self::HOLD) {
                     $out[] = $mail($r);
                     unset($held[$id]);
@@ -1451,7 +1458,7 @@ final class GI_Rezervari_Panou {
         }
         $urls = isset($_POST['url']) && is_array($_POST['url']) ? wp_unslash($_POST['url']) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $remove = isset($_POST['scoate']) && is_array($_POST['scoate']) ? wp_unslash($_POST['scoate']) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-        $r = GI_Ical::save_settings($urls, $remove, (string) GI_Zona::posted('email'), '1' === (string) GI_Zona::posted('emailuri'), '1' === (string) GI_Zona::posted('principal'));
+        $r = GI_Ical::save_settings($urls, $remove, (string) GI_Zona::posted('email'), '1' === (string) GI_Zona::posted('emailuri'));
         $keep = trim((string) GI_Zona::posted('pastrare'));
         if ('' !== $keep) {
             if (!ctype_digit($keep) || (int) $keep < 1 || (int) $keep > 1095) {
@@ -1621,6 +1628,10 @@ final class GI_Rezervari_Panou {
         if (self::$index_missing) {
             echo '<div class="gi-zona-notice" role="status"><p>Comenzile de pe site se citesc acum, în fundal (prima dată durează câteva minute). Pagina se reîncarcă singură când sunt gata.</p></div>';
         }
+        $late = self::can_settings() ? self::cron_late_minutes() : 0;
+        if ($late) {
+            echo '<div class="gi-zona-notice gi-rz-cron" role="status"><p>Programul automat al site-ului nu a rulat de ' . esc_html((string) $late . (($late % 100 >= 20 || 0 === $late % 100) ? ' de minute' : ' minute')) . ': vezi pasul cu cron din ghid (docs/rezervari-panou.md, „Un pas pentru tine: citirea la 5 minute, sigur (cPanel)”). Până atunci, calendarele se citesc când deschideți panoul.</p></div>';
+        }
         // Pagina întreabă din când în când „s-a schimbat ceva?” (numai citire din baza de date) și se reîncarcă singură.
         // La deschidere, cine vede rezervările întregi cere o dată, pe site-ul principal, calendarele citite mai demult de 5 minute.
         $live = ' data-gi-rz-live data-url="' . esc_url(GI_Zona::url('rezervari')) . '" data-versiune="' . esc_attr(self::version()) . '"';
@@ -1636,6 +1647,21 @@ final class GI_Rezervari_Panou {
             }
             echo '</ul><p class="gi-zona-mic">Până se citesc din nou, vezi ultimele zile citite. ' . (self::can_settings() ? 'Dacă se repetă, verifică linkul în Setări.' : 'Dacă se repetă, anunță proprietara.') . '</p></div>';
         }
+    }
+
+    /**
+     * De câte minute întârzie programul automat (WP-Cron): citirea la 5 minute sau prima listă a comenzilor de pe site. Peste 15 minute
+     * înseamnă de obicei că site-ul are puțini vizitatori și nu e pusă sarcina cron din cPanel. 0 = la timp.
+     */
+    private static function cron_late_minutes() {
+        $late = 0;
+        foreach (array(GI_Ical::CRON, self::INDEX_EVENT) as $hook) {
+            $next = wp_next_scheduled($hook);
+            if ($next && time() - (int) $next > 15 * MINUTE_IN_SECONDS) {
+                $late = max($late, (int) floor((time() - (int) $next) / MINUTE_IN_SECONDS));
+            }
+        }
+        return $late;
     }
 
     /** Rezervările noi de pe Airbnb și Booking, încă nevăzute de echipă. */
@@ -1670,7 +1696,7 @@ final class GI_Rezervari_Panou {
         $src = self::sources();
         $pay = self::pay_labels();
         $nights = self::nights($b['sosire'], $b['plecare']);
-        $classes = 'gi-rz-item gi-rz-src-' . $b['sursa'];
+        $classes = 'gi-rz-item gi-rz-src-' . $b['sursa'] . (!empty($b['suprapus']) ? ' gi-rz-de-verificat' : '');
         $title = '' !== $b['unitate'] ? self::unit_label($b['unitate']) : $b['eticheta'];
         if ('site' === $b['sursa'] && '' === $b['unitate'] && $b['cantitate'] > 1) {
             $title .= ' × ' . (int) $b['cantitate'];
@@ -1680,7 +1706,10 @@ final class GI_Rezervari_Panou {
             $name = in_array($b['sursa'], array('airbnb', 'booking'), true) ? ('ocupat' === $b['tip'] ? 'ocupat (' . $src[$b['sursa']] . '): rezervare sau zile blocate?' : 'Numele nu vine din ' . $src[$b['sursa']]) : 'fără nume';
         }
         echo '<article class="' . esc_attr($classes) . '">';
-        echo '<p class="gi-rz-cap"><strong>' . esc_html($title) . '</strong> <span class="gi-rz-badge gi-rz-b-' . esc_attr($b['sursa']) . '">' . esc_html($src[$b['sursa']]) . '</span>' . ($b['nou'] ? ' <span class="gi-rz-nou">Nou</span>' : '') . '</p>';
+        echo '<p class="gi-rz-cap"><strong>' . esc_html($title) . '</strong> <span class="gi-rz-badge gi-rz-b-' . esc_attr($b['sursa']) . '">' . esc_html($src[$b['sursa']]) . '</span>' . ($b['nou'] ? ' <span class="gi-rz-nou">Nou</span>' : '') . (!empty($b['suprapus']) ? ' <span class="gi-rz-verifica-tag">Verifică</span>' : '') . '</p>';
+        if (!empty($b['suprapus'])) {
+            echo '<p class="gi-rz-verifica-text">Zile închise pe Booking peste o rezervare confirmată: pot fi doar zilele închise pentru ea sau o rezervare în plus pe Booking.</p>';
+        }
         echo '<p class="gi-rz-nume">' . esc_html($name) . (null !== $b['persoane'] ? ' · ' . esc_html((string) $b['persoane']) . (1 === (int) $b['persoane'] ? ' persoană' : ' persoane') : '') . '</p>';
         $when = self::range_text($b['sosire'], $b['plecare']) . ' · ' . $nights . (1 === $nights ? ' noapte' : ' nopți');
         if ('acum' === $mode) {
@@ -1716,7 +1745,7 @@ final class GI_Rezervari_Panou {
     /** Rezervările care apar în liste: fără zilele blocate și fără „oglinzile” rezervărilor din altă sursă. */
     private static function for_lists($list) {
         return array_values(array_filter($list, function ($b) {
-            return 'blocare' !== $b['tip'] && !$b['oglinda'] && empty($b['suprapus']);
+            return 'blocare' !== $b['tip'] && !$b['oglinda']; // „suprapus” rămâne, cu eticheta „Verifică” (și caseta portocalie de sus)
         }));
     }
 
@@ -2085,9 +2114,9 @@ final class GI_Rezervari_Panou {
         $units = self::grid_units();
         $main = GI_Ical::main_host();
         $here = GI_Ical::host_now();
-        if ('' !== $main && !GI_Ical::is_primary()) {
+        if (!GI_Ical::is_primary()) {
             echo '<div class="gi-zona-notice gi-rz-copie" role="status"><p><strong>Copie de test</strong>: '
-                . ($main !== $here ? 'site-ul principal e ' . esc_html($main) . ', acesta e ' . esc_html($here) . '.' : 'WordPress e marcat aici ca mediu de test (WP_ENVIRONMENT_TYPE).')
+                . ('' === $main ? 'niciun site nu e principal (GI_SITE_PRINCIPAL e gol în wp-config.php).' : ($main !== $here ? 'site-ul principal e ' . esc_html($main) . ', acesta e ' . esc_html($here) . '.' : 'WordPress e marcat aici ca mediu de test (WP_ENVIRONMENT_TYPE).'))
                 . ' Calendarele nu se citesc singure și nu pleacă emailuri. Le poți citi manual, cu „Actualizează acum”.</p></div>';
         }
         ?>
@@ -2131,9 +2160,6 @@ final class GI_Rezervari_Panou {
                     <label for="gi-rz-email">Adresa <span class="gi-zona-mic">(gol = <?php echo esc_html((string) get_option('admin_email')); ?>)</span></label>
                     <input type="email" id="gi-rz-email" name="email" value="<?php echo esc_attr($s['email']); ?>" autocomplete="off">
                     <p class="gi-zona-mic">Emailurile nu au nume sau telefoane: numai unitatea și zilele. La prima citire a unui calendar nu pleacă nimic (rezervările de dinainte nu sunt „noi”). Pleacă numai de pe site-ul principal<?php echo '' !== $main ? ' (' . esc_html($main) . ')' : ''; ?>, niciodată de pe o copie de test.</p>
-                    <?php if ('' !== $main && $main !== $here) : ?>
-                        <label class="gi-zona-radio"><input type="checkbox" name="principal" value="1"> Acesta (<?php echo esc_html($here); ?>) e acum site-ul principal: citește calendarele singur și trimite emailuri</label>
-                    <?php endif; ?>
                 </fieldset>
                 <fieldset>
                     <legend>Datele clienților</legend>

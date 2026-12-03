@@ -204,6 +204,10 @@ body.gi-page-zona #gt_float_wrapper, body.gi-page-zona .gt_float_wrapper, body.g
 .gi-zona-site .gi-zona .gi-rz-verifica ul { margin-top: 6px; }
 .gi-zona-site .gi-zona .gi-rz-verifica li { font-weight: 600; }
 .gi-zona-site .gi-zona .gi-zona-notice.gi-rz-copie { border-left-color: var(--forest); background: var(--sky-50); }
+.gi-zona-site .gi-zona .gi-zona-notice.gi-rz-cron { border-left-color: var(--forest); background: var(--sky-50); }
+.gi-zona-site .gi-zona .gi-rz-item.gi-rz-de-verificat { border-color: #e7b98a; background: #fff8f0; }
+.gi-zona-site .gi-zona .gi-rz-verifica-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #b85a00; color: #fff; font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .03em; line-height: 1.5; vertical-align: middle; }
+.gi-zona-site .gi-zona .gi-rz-verifica-text { font-size: var(--fs-note); color: #7a3d00; }
 
 /* Meniul: Astăzi · Acum în Grădină · Următoarele 14 zile · Ocupare */
 .gi-zona-site .gi-zona .gi-rz-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
