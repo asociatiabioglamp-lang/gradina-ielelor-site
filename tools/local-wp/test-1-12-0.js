@@ -374,13 +374,13 @@ const server = http.createServer((req, res) => {
   // ---------- Bugetul citirii: ce nu încape nu își pierde starea ----------
   await api(A.ctx, 'rz_imbatraneste&sec=120');
   const before6 = await state(A.ctx);
-  // Bugetul ajunge pentru o singură cerere lentă (6 s). Cererile locale sunt rapide, deci pot încăpea una sau două; restul rămân pe data viitoare.
-  const part = await api(A.ctx, 'rz_refresh&varsta=0&manual=1&buget=6.02');
+  // Bugetul (6,02 s) ajunge pentru o singură cerere (fiecare poate dura 6 s); cu incet=1 fiecare cerere durează 0,3 s, deci după prima citirea se oprește.
+  const part = await api(A.ctx, 'rz_refresh&varsta=0&manual=1&buget=6.02&incet=1');
   const after6 = await state(A.ctx);
   const goodFeeds = Object.keys(before6).filter((k) => before6[k].ok);
   const reached = goodFeeds.filter((k) => after6[k] && after6[k].incercat !== before6[k].incercat);
-  ok(goodFeeds.length === 6 && reached.length >= 1 && reached.length < goodFeeds.length && part.citite >= 1,
-    'citirea cu buget mic se oprește înainte de toate calendarele (fiecare poate dura 6 secunde): citite ' + reached.length + ' din ' + goodFeeds.length);
+  ok(goodFeeds.length === 6 && part.citite + part.erori === 1 && reached.length <= 1,
+    'citirea cu buget mic se oprește după un singur calendar (fiecare poate dura 6 secunde): încercate ' + (part.citite + part.erori) + ' din 7');
   ok(goodFeeds.filter((k) => !reached.includes(k)).every((k) => after6[k] && after6[k].ok === before6[k].ok && after6[k].h === before6[k].h && after6[k].h && after6[k].n === before6[k].n),
     'calendarele necitite din lipsă de timp își păstrează starea (altfel următoarea citire ar fi „prima”, fără „Nou” și fără email)');
   const slow = await api(A.ctx, 'rz_fetch&url=' + encodeURIComponent(NODE_BASE + 'lent.ics'));

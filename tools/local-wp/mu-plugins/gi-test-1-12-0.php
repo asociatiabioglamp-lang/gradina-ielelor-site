@@ -26,7 +26,8 @@
  *  - /?gi_test=rz_fetch&url=U      → o singură citire (cât a durat, eroarea), pentru limita de timp
  *  - /?gi_test=rz_zilnic           → rulează curățenia zilnică (datele clienților vechi) și recitirea completă a comenzilor de pe site
  *  - /?gi_test=rz_index            → lista internă a rezervărilor de pe site (fără date personale) și coada comenzilor de recitit
- *  - /?gi_test=rz_refresh&buget=S&manual=1 → o citire a calendarelor cu bugetul dat (secunde), ca a paginii sau a butonului
+ *  - /?gi_test=rz_refresh&buget=S&manual=1[&incet=1] → o citire a calendarelor cu bugetul dat (secunde), ca a paginii sau a butonului;
+ *        incet=1: fiecare cerere durează 0,3 s (ca bugetul să oprească citirea după prima cerere, oricât de repede răspunde serverul local)
  *  - /?gi_test=rz_ssrf             → verificările de adresă și IP ale pluginului, pe exemple fixe
  *  - /?gi_test=rz_lacat            → lacătul citirii: de două ori la rând (a doua oară refuzat), apoi unul expirat (preluat)
  *  - /?gi_test=rz_gazda&h=X        → site-ul principal salvat (ca o copie de test: altă adresă decât aceasta)
@@ -253,6 +254,13 @@ add_action('init', function () {
         $idx = get_option(GI_Rezervari_Panou::SITE_INDEX);
         echo wp_json_encode(array('exista' => is_array($idx), 'comenzi' => is_array($idx) ? $idx['comenzi'] : array(), 'coada' => get_option(GI_Rezervari_Panou::SITE_QUEUE, array()), 'programat' => (bool) wp_next_scheduled(GI_Rezervari_Panou::INDEX_EVENT)));
     } elseif ('rz_refresh' === $t) {
+        if ('1' === $q('incet')) {
+            // Fiecare cerere durează 0,3 s, ca pe internet (local răspund în câteva milisecunde): bugetul citirii se vede la fel la fiecare rulare.
+            add_filter('http_request_args', function ($args) {
+                usleep(300000);
+                return $args;
+            });
+        }
         $t0 = microtime(true);
         $r = GI_Ical::refresh((int) $q('varsta', '0'), (float) $q('buget', '10'), '1' === $q('manual'));
         $r['secunde'] = round(microtime(true) - $t0, 2);
