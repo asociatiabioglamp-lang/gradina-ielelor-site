@@ -17,11 +17,11 @@ Limitarea încercărilor repetate de parolă **nu** e în plugin (hotărâre din
 ## Cine ce vede
 | Cont | Rezervări | Vouchere | Copaci și locuri | Echipă | Administrarea WordPress |
 |---|---|---|---|---|---|
-| **Administrator** (tu) | tot, cu sume și setările calendarelor | toate | da | da | da |
-| **Manager de magazin** | tot, **fără sume** și fără setări | toate | da | nu | cum are acum |
+| **Administrator** (tu) | tot, cu sume, setări (calendare, emailuri, păstrarea datelor) și „Șterge de tot” | toate | da | da | da |
+| **Manager de magazin** | tot, **fără sume**, fără setări și fără ștergere | toate | da | nu | cum are acum |
 | **Editor** | nu | nu | da | nu | cum are acum |
-| **Vânzări (Grădina)** — conturile colegilor | **numai grila Ocupare** (liber/ocupat, fără nume și telefoane) | **numai ale lui**, în limite | nu | nu | **nu** (e trimis înapoi în Zonă) |
-| **Recepție (Grădina)** — conturile colegilor de la recepție | tot, **fără sume** și fără setări | nu | nu | nu | **nu** (e trimis înapoi în Zonă) |
+| **Vânzări (Grădina)** — conturile colegilor | **numai grila Ocupare** (liber/ocupat, fără nume, telefoane sau butoane) | **numai ale lui**, în limite | nu | nu | **nu** (e trimis înapoi în Zonă) |
+| **Recepție (Grădina)** — conturile colegilor de la recepție | tot, **fără sume**, fără setări și fără ștergere | nu | nu | nu | **nu** (e trimis înapoi în Zonă) |
 
 La **Recepție** (căutarea rezervărilor) au acces: administratorul, managerul de magazin și conturile „Recepție (Grădina)”. **Istoricul căutărilor** de la Recepție îl vede numai administratorul.
 

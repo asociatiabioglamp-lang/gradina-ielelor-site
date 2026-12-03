@@ -21,17 +21,20 @@ delete_option('gi_fisa_setari');
 delete_option('gi_fise_db');
 delete_option('gi_harta');
 delete_option('gi_harta_rewrite');
-// Rezervări (1.12.0): setările calendarelor (cu linkurile secrete), starea citirilor, lista internă a rezervărilor de pe site.
-// Tabelele gi_rez_telefon și gi_rez_ical se păstrează, ca istoricul; se pot șterge din baza de date, dacă nu mai e nevoie de ele.
-delete_option('gi_ical_setari');
-delete_option('gi_ical_stare');
-delete_option('gi_ical_activ');
+// Rezervări (1.12.0): setările calendarelor (cu linkurile secrete), starea citirilor, lista internă a rezervărilor de pe site și tabelele
+// rezervărilor la telefon și din calendare (cu numele și telefoanele clienților). Se șterg de tot: revenirea din docs/lansare.md (R1 oprește
+// pluginul, R3 pune peste el o versiune mai veche, R4 restaurează backup-ul) nu ajunge aici; aici se ajunge numai la „Șterge” pluginul,
+// adică la renunțarea la el. Detalii: docs/rezervari-panou.md, „Dacă ștergi pluginul”.
+global $wpdb;
+$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}gi_rez_telefon"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange
+$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}gi_rez_ical"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange
+foreach (array('gi_ical_setari', 'gi_ical_stare', 'gi_ical_activ', 'gi_ical_gazda', 'gi_ical_manual', 'gi_ical_lacat', 'gi_ical_asteapta', 'gi_rez_conflicte', 'gi_rez_site_index', 'gi_rez_site_coada', 'gi_rez_site_ver', 'gi_rez_pastrare', 'gi_rez_db') as $gi_option) {
+    delete_option($gi_option);
+}
 delete_transient('gi_ical_lacat');
-delete_option('gi_rez_conflicte');
-delete_option('gi_rez_site_index');
-delete_option('gi_rez_db');
-wp_clear_scheduled_hook('gi_rezervari_ical');
-wp_clear_scheduled_hook('gi_rezervari_conflicte');
+foreach (array('gi_rezervari_ical', 'gi_rezervari_conflicte', 'gi_rezervari_zilnic', 'gi_rezervari_index') as $gi_hook) {
+    wp_clear_scheduled_hook($gi_hook);
+}
 remove_role('gi_vanzari');
 remove_role('gi_receptie');
 foreach (array('administrator', 'shop_manager', 'editor') as $gi_role_name) {

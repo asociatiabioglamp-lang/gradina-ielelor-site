@@ -8,12 +8,19 @@
  *  - telefon și „din poartă”: formularul de aici, păstrat în tabelul gi_rez_telefon.
  *
  * Ecranele: Astăzi (sosiri, plecări), Acum în Grădină, Următoarele 14 zile, Ocupare (unități × zile). Sus, în roșu: rezervările duble
- * (aceeași unitate, rezervată de două ori în aceleași nopți) și, în galben, nopțile în care rezervările de pe site fără unitate trec peste numărul de unități.
+ * (aceeași unitate, rezervată de două ori în aceleași nopți) și nopțile în care rezervările de pe site fără unitate trec peste numărul de unități;
+ * în portocaliu: zilele închise pe Booking (rezervare sau blocare, nu se știe) peste o rezervare confirmată, de verificat.
  *
  * Cine ce vede (drepturile se verifică pe server, la fiecare cerere):
  *  - gi_rezervari (administrator, manager de magazin, „Recepție (Grădina)”): tot, fără sume; formularul de rezervare la telefon;
- *  - gi_ocupare (și „Vânzări (Grădina)”): numai grila Ocupare, fără nume și telefoane;
- *  - gi_rezervari_sume și gi_rezervari_setari (numai administratorul): sumele și linkurile calendarelor.
+ *  - gi_ocupare (și „Vânzări (Grădina)”): numai grila Ocupare, fără nume și telefoane; pagina lor doar citește din baza de date
+ *    (nu cer calendarele de la Airbnb sau Booking și nu au butoane);
+ *  - gi_rezervari_sume și gi_rezervari_setari (numai administratorul): sumele, setările (calendare, emailuri, păstrarea datelor) și ștergerea
+ *    unei rezervări la telefon.
+ *
+ * Datele clienților (nume, telefon, notă) se șterg singure, zilnic, la N zile după plecare sau după anulare (N din setări, implicit 90);
+ * rămân unitatea, zilele, starea și suma, pentru socoteli. Cererile de export și ștergere a datelor (Unelte → Exportă / Șterge datele
+ * personale, în WordPress) găsesc rezervările după telefonul din comenzile clientului.
  *
  * Unitățile (Glamping 1–4, Bungalow 1–4) sunt cele din docs/5stardesk-integrare.md și docs/decizii.md. Campingul (corturi, rulote) se vinde pe locuri,
  * nu pe unități: apare în liste, nu și în grilă.
@@ -27,20 +34,99 @@ final class GI_Rezervari_Panou {
     const DB_VERSION = '1';
     const SITE_INDEX = 'gi_rez_site_index';
     const INDEX_VERSION = 1;
+    /** Opțiune mică: comenzile schimbate de recitit (se scrie la plată, deci trebuie să fie ușoară). */
+    const SITE_QUEUE = 'gi_rez_site_coada';
+    /** Când s-a schimbat ultima dată ceva în lista rezervărilor de pe site (pentru reîncărcarea paginii). */
+    const SITE_VER = 'gi_rez_site_ver';
     const KNOWN_CONFLICTS = 'gi_rez_conflicte';
     const CONFLICT_EVENT = 'gi_rezervari_conflicte';
+    /** Zilnic: ștergerea datelor clienților vechi și recitirea completă a comenzilor de pe site. */
+    const DAILY = 'gi_rezervari_zilnic';
+    /** O singură dată, imediat: prima citire a comenzilor de pe site (nu se face în timpul unei pagini). */
+    const INDEX_EVENT = 'gi_rezervari_index';
+    /** Câte zile după plecare (sau după anulare) se păstrează numele, telefonul și nota. */
+    const KEEP = 'gi_rez_pastrare';
+    const KEEP_DEFAULT = 90;
+    /**
+     * Zilele închise noi pe Booking (nu se știe ce sunt) așteaptă puțin înainte de email: 5starDesk închide pe Booking zilele unei rezervări
+     * Airbnb, iar exportul Booking se poate actualiza înaintea celui Airbnb. Dacă între timp apare rezervarea Airbnb, sunt doar oglinda ei
+     * (fără email). Opțiunea ține rândul => când a apărut.
+     */
+    const HELD = 'gi_ical_asteapta';
+    const HOLD = 900;
 
     /** @var array<string,string> Ce s-a scris în formular, ca să nu se piardă după o greșeală. */
     private static $sticky = array();
 
+    /** @var bool Lista comenzilor de pe site încă nu există (se face în fundal). */
+    private static $index_missing = false;
+
+    /** @var array|null Rezervările duble și de verificat, calculate o singură dată pe cerere. */
+    private static $page_conflicts = null;
+
     public static function init() {
         add_action('init', array(__CLASS__, 'maybe_install'), 5);
+        add_action('init', array(__CLASS__, 'ensure_daily'), 20);
         add_action(self::CONFLICT_EVENT, array(__CLASS__, 'check_conflicts_event'));
-        // O comandă nouă sau schimbată: rezervările duble cu ea se verifică puțin mai târziu, în fundal (nu în timpul plății).
+        add_action(self::DAILY, array(__CLASS__, 'daily'));
+        add_action(self::INDEX_EVENT, array(__CLASS__, 'site_index_rebuild'));
+        // O comandă nouă sau schimbată: se notează numai numărul ei (ușor, chiar în timpul plății); restul se face la afișare sau în fundal.
         add_action('woocommerce_order_status_changed', array(__CLASS__, 'order_changed'), 20, 1);
-        foreach (array('woocommerce_trash_order', 'woocommerce_delete_order', 'wp_trash_post', 'before_delete_post') as $hook) {
+        foreach (array('woocommerce_trash_order', 'woocommerce_delete_order') as $hook) {
             add_action($hook, array(__CLASS__, 'forget_order'));
         }
+        foreach (array('wp_trash_post', 'before_delete_post') as $hook) {
+            add_action($hook, array(__CLASS__, 'forget_post'));
+        }
+        add_filter('wp_privacy_personal_data_exporters', array(__CLASS__, 'register_exporter'));
+        add_filter('wp_privacy_personal_data_erasers', array(__CLASS__, 'register_eraser'));
+    }
+
+    /** Curățenia zilnică (pe orice copie a site-ului: nu cere nimic din afară). */
+    public static function ensure_daily() {
+        if (!wp_next_scheduled(self::DAILY)) {
+            wp_schedule_event(time() + 10 * MINUTE_IN_SECONDS, 'daily', self::DAILY);
+        }
+    }
+
+    public static function daily() {
+        self::purge_personal();
+        self::site_index_rebuild();
+    }
+
+    /* ---------- Păstrarea datelor clienților ---------- */
+
+    public static function keep_days() {
+        $d = (int) get_option(self::KEEP, self::KEEP_DEFAULT);
+        return $d >= 1 && $d <= 1095 ? $d : self::KEEP_DEFAULT;
+    }
+
+    /** Ziua de la care în urmă rezervările terminate nu mai au datele clientului (și calendarele nu se mai iau în seamă). */
+    public static function keep_floor() {
+        return self::add_days(self::today(), -self::keep_days());
+    }
+
+    /**
+     * Șterge numele, telefonul și nota la rezervările terminate de mai mult de N zile sau anulate de mai mult de N zile (la telefon:
+     * anulate de echipă; din calendare: dispărute din calendarul Airbnb sau Booking). Rândurile rămân (unitatea, zilele, starea, suma).
+     *
+     * @return int câte rezervări au fost curățate
+     */
+    public static function purge_personal() {
+        global $wpdb;
+        if (!self::exists()) {
+            return 0;
+        }
+        $floor = self::keep_floor();
+        $cut = gmdate('Y-m-d H:i:s', time() - self::keep_days() * DAY_IN_SECONDS);
+        $tel = self::table_tel();
+        $ical = self::table_ical();
+        $has = "(nume <> '' OR telefon <> '' OR (nota IS NOT NULL AND nota <> ''))";
+        $previous = $wpdb->suppress_errors(true);
+        $n = (int) $wpdb->query($wpdb->prepare("UPDATE {$tel} SET nume = '', telefon = '', nota = NULL WHERE (plecare < %s OR (anulata = 1 AND anulat < %s)) AND {$has}", $floor, $cut)); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $n += (int) $wpdb->query($wpdb->prepare("UPDATE {$ical} SET nume = '', telefon = '', nota = NULL WHERE (plecare < %s OR (activ = 0 AND actualizat < %s)) AND {$has}", $floor, $cut)); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->suppress_errors($previous);
+        return $n;
     }
 
     /* ---------- Tabele ---------- */
@@ -142,6 +228,11 @@ final class GI_Rezervari_Panou {
     }
 
     public static function can_settings() {
+        return current_user_can('gi_rezervari_setari');
+    }
+
+    /** Ștergerea de tot a unei rezervări la telefon: numai administratorul (același drept ca setările). */
+    public static function can_delete() {
         return current_user_can('gi_rezervari_setari');
     }
 
@@ -325,22 +416,34 @@ final class GI_Rezervari_Panou {
         return max(1, (int) $d['cantitate']);
     }
 
+    /** Text comparabil: litere mici, fără diacritice, spațiile strânse. */
+    private static function plain($v) {
+        return trim(preg_replace('/\s+/', ' ', strtolower(remove_accents((string) $v))));
+    }
+
     /**
-     * Unitatea exactă (ex. „glamping-2”), numai dacă modulul de rezervări o scrie în comandă (un câmp cu „vehicul”, „unitate”, „cameră”, „ID”
-     * și un singur număr de unitate). Altfel rămâne necunoscută: rezervarea se numără pe categorie (vezi capacitatea).
+     * Unitatea exactă (ex. „glamping-2”), numai dacă modulul de rezervări scrie în comandă un câmp cu valoarea exact numele unei unități
+     * („Glamping 2”, „bungalow 3”; fără diferență între litere mari și mici sau diacritice) și numai una. Altfel rămâne necunoscută:
+     * rezervarea se numără pe categorie (vezi capacitatea).
      */
     private static function item_unit($cat, $d, $qty) {
-        $units = self::grid_units();
         $unit = '';
         if (1 === $qty) {
+            $names = array();
+            foreach (self::grid_units() as $k => $u) {
+                $names[self::plain($u['eticheta'])] = $k;
+            }
+            $found = array();
             foreach ($d['detalii'] as $x) {
-                if (preg_match('/vehic|unitat|unit\b|camer|room|\bid\b/i', $x['eticheta']) && preg_match_all('/(?<![0-9])([1-9])(?![0-9])/', $x['valoare'], $m) && 1 === count($m[1])) {
-                    $try = $cat . '-' . $m[1][0];
-                    if (isset($units[$try])) {
-                        $unit = $try;
-                        break;
-                    }
+                $v = self::plain($x['valoare']);
+                if (isset($names[$v])) {
+                    $found[$names[$v]] = true;
                 }
+            }
+            if (1 === count($found)) {
+                $try = (string) key($found);
+                $units = self::grid_units();
+                $unit = $units[$try]['categorie'] === $cat ? $try : ''; // altă categorie decât produsul: nu ghicim
             }
         }
         return (string) apply_filters('gi_rezervari_unitate_comanda', $unit, $cat, $d);
@@ -403,8 +506,9 @@ final class GI_Rezervari_Panou {
     }
 
     /**
-     * Lista șederilor de pe site, ținută la zi pe rând: prima dată se citesc comenzile finalizate din ultimele 450 de zile, apoi numai cele schimbate
-     * (cel mult o dată pe minut, sau imediat după ce o comandă își schimbă starea). Se reface de tot o dată pe zi. Nu conține nume, telefoane sau sume.
+     * Lista șederilor de pe site (fără nume, telefoane sau sume), ținută la zi pe rând: la afișare se recitesc numai comenzile schimbate
+     * (cel mult o dată pe minut, sau imediat după ce o comandă își schimbă starea). Lista întreagă (comenzile finalizate din ultimele 450 de zile)
+     * se face numai în fundal: zilnic și, prima dată, imediat după instalare. NU se face în timpul unei pagini sau al unei cereri din browser.
      *
      * @return array<int,array<int,array<string,mixed>>> comanda => rânduri
      */
@@ -413,36 +517,65 @@ final class GI_Rezervari_Panou {
             return array();
         }
         $idx = get_option(self::SITE_INDEX);
-        $now = time();
         $valid = is_array($idx) && isset($idx['v'], $idx['citit'], $idx['complet'], $idx['comenzi']) && self::INDEX_VERSION === $idx['v'];
-        if ($valid && empty($idx['murdar']) && ($now - (int) $idx['citit']) < MINUTE_IN_SECONDS) {
+        if (!$valid) {
+            if (wp_doing_cron()) {
+                $idx = self::site_index_rebuild();
+                return (array) $idx['comenzi'];
+            }
+            self::$index_missing = true;
+            if (!wp_next_scheduled(self::INDEX_EVENT)) {
+                wp_schedule_single_event(time(), self::INDEX_EVENT); // se face în fundal, la următoarea rulare WP-Cron
+            }
+            return array();
+        }
+        $queue = get_option(self::SITE_QUEUE, array());
+        $queue = is_array($queue) ? array_map('intval', $queue) : array();
+        $now = time();
+        if (!$queue && ($now - (int) $idx['citit']) < MINUTE_IN_SECONDS) {
             return (array) $idx['comenzi'];
         }
-        if (!$valid || ($now - (int) $idx['complet']) > DAY_IN_SECONDS) {
-            $ids = wc_get_orders(array('type' => 'shop_order', 'status' => array('processing', 'completed', 'on-hold'), 'limit' => 5000, 'return' => 'ids', 'date_created' => '>' . ($now - 450 * DAY_IN_SECONDS)));
-            $map = array();
-            foreach ((array) $ids as $id) {
-                $o = wc_get_order($id);
-                $r = $o ? self::site_records($o) : array();
-                if ($r) {
-                    $map[(int) $id] = $r;
-                }
-            }
-            $idx = array('v' => self::INDEX_VERSION, 'citit' => $now, 'complet' => $now, 'comenzi' => $map);
-        } else {
-            $ids = wc_get_orders(array('type' => 'shop_order', 'status' => 'any', 'limit' => 1000, 'return' => 'ids', 'date_modified' => '>' . ((int) $idx['citit'] - 5)));
-            foreach ((array) $ids as $id) {
-                $o = wc_get_order($id);
-                $r = $o ? self::site_records($o) : array();
-                if ($r) {
-                    $idx['comenzi'][(int) $id] = $r;
-                } else {
-                    unset($idx['comenzi'][(int) $id]); // anulată, rambursată, ștearsă
-                }
-            }
-            $idx['citit'] = $now;
-            unset($idx['murdar']);
+        if ($queue) {
+            update_option(self::SITE_QUEUE, array(), false);
         }
+        $ids = wc_get_orders(array('type' => 'shop_order', 'status' => 'any', 'limit' => 200, 'return' => 'ids', 'date_modified' => '>' . ((int) $idx['citit'] - 5)));
+        $before = md5(serialize($idx['comenzi']));
+        foreach (array_unique(array_merge(array_map('intval', (array) $ids), $queue)) as $id) {
+            $o = $id ? wc_get_order($id) : false;
+            $r = $o ? self::site_records($o) : array();
+            if ($r) {
+                $idx['comenzi'][(int) $id] = $r;
+            } else {
+                unset($idx['comenzi'][(int) $id]); // anulată, rambursată, ștearsă
+            }
+        }
+        $idx['citit'] = $now;
+        return (array) self::save_index($idx, $before)['comenzi'];
+    }
+
+    /** Lista întreagă a șederilor de pe site, din nou (în fundal: zilnic și la prima folosire). */
+    public static function site_index_rebuild() {
+        if (!function_exists('wc_get_orders') || !class_exists('GI_Rezervari')) {
+            return array('comenzi' => array());
+        }
+        $old = get_option(self::SITE_INDEX);
+        $before = is_array($old) && isset($old['comenzi']) ? md5(serialize($old['comenzi'])) : '';
+        $now = time();
+        $ids = wc_get_orders(array('type' => 'shop_order', 'status' => array('processing', 'completed', 'on-hold'), 'limit' => 5000, 'return' => 'ids', 'date_created' => '>' . ($now - 450 * DAY_IN_SECONDS)));
+        $map = array();
+        foreach ((array) $ids as $id) {
+            $o = wc_get_order($id);
+            $r = $o ? self::site_records($o) : array();
+            if ($r) {
+                $map[(int) $id] = $r;
+            }
+        }
+        update_option(self::SITE_QUEUE, array(), false);
+        return self::save_index(array('v' => self::INDEX_VERSION, 'citit' => $now, 'complet' => $now, 'comenzi' => $map), $before);
+    }
+
+    /** Scoate șederile terminate de mai mult de 2 zile și salvează lista; dacă s-a schimbat ceva, paginile deschise se reîncarcă. */
+    private static function save_index($idx, $before) {
         $old = self::add_days(self::today(), -2);
         foreach ($idx['comenzi'] as $id => $rows) {
             $keep = array_values(array_filter($rows, function ($r) use ($old) {
@@ -455,24 +588,41 @@ final class GI_Rezervari_Panou {
             }
         }
         update_option(self::SITE_INDEX, $idx, false);
-        return (array) $idx['comenzi'];
+        if (md5(serialize($idx['comenzi'])) !== $before) {
+            update_option(self::SITE_VER, time(), false);
+        }
+        return $idx;
     }
 
+    /** Notează o comandă de recitit (o opțiune mică, cel mult 200 de numere): nimic greu în timpul plății. */
+    private static function queue_order($id) {
+        $id = (int) $id;
+        if ($id < 1) {
+            return;
+        }
+        $q = get_option(self::SITE_QUEUE, array());
+        $q = is_array($q) ? $q : array();
+        if (!in_array($id, $q, true)) {
+            $q[] = $id;
+            update_option(self::SITE_QUEUE, array_slice($q, -200), false);
+        }
+    }
+
+    /** O comandă mutată la gunoi sau ștearsă (WooCommerce). */
     public static function forget_order($id) {
-        $idx = get_option(self::SITE_INDEX);
-        if (is_array($idx) && isset($idx['comenzi'][(int) $id])) {
-            unset($idx['comenzi'][(int) $id]);
-            update_option(self::SITE_INDEX, $idx, false);
+        self::queue_order($id);
+    }
+
+    /** Un articol mutat la gunoi sau șters: contează numai dacă e o comandă. */
+    public static function forget_post($id) {
+        if (in_array(get_post_type($id), array('shop_order', 'shop_order_placehold'), true)) {
+            self::queue_order($id);
         }
     }
 
-    /** O comandă și-a schimbat starea: la următoarea afișare se recitesc comenzile schimbate (fără să se aștepte minutul), apoi se caută rezervările duble. */
+    /** O comandă și-a schimbat starea: la următoarea afișare se recitește (fără să se aștepte minutul), apoi se caută rezervările duble. */
     public static function order_changed($order_id) {
-        $idx = get_option(self::SITE_INDEX);
-        if (is_array($idx) && empty($idx['murdar'])) {
-            $idx['murdar'] = 1;
-            update_option(self::SITE_INDEX, $idx, false);
-        }
+        self::queue_order($order_id);
         if (!wp_next_scheduled(self::CONFLICT_EVENT)) {
             wp_schedule_single_event(time() + 30, self::CONFLICT_EVENT);
         }
@@ -491,11 +641,18 @@ final class GI_Rezervari_Panou {
      * @return array<int,array<string,mixed>>
      */
     public static function bookings($from, $to, $people) {
+        $out = self::collect($from, $to, $people);
+        self::mark_mirrors($out, $from, $to);
+        return $out;
+    }
+
+    /** Rezervările din toate sursele, fără „oglinzi” marcate (vezi bookings()). */
+    private static function collect($from, $to, $people) {
         global $wpdb;
         $out = array();
         $units = self::phone_units();
         $money = $people && self::can_money();
-        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'tip_calendar' => '');
+        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'suprapus' => false, 'tip_calendar' => '');
 
         // Site
         foreach (self::site_index() as $order_id => $rows) {
@@ -594,25 +751,70 @@ final class GI_Rezervari_Panou {
             }
         }
         $wpdb->suppress_errors($previous);
-        self::mark_mirrors($out);
         return $out;
     }
 
     /**
-     * Prin 5starDesk, o rezervare de pe un canal apare pe celălalt ca zile închise („ocupat” la Booking, „blocare” la Airbnb). Zilele închise
-     * de pe aceeași unitate, cu exact aceleași date ca o rezervare din altă sursă, sunt socotite „oglinda” ei: nu se mai arată separat în liste.
+     * Prin 5starDesk, o rezervare de pe un canal apare pe celălalt ca zile închise („ocupat” la Booking, „blocare” la Airbnb), uneori lipite
+     * într-o singură perioadă (două rezervări una după alta = o singură închidere). Zilele închise sunt „oglinda” rezervărilor sigure din alte
+     * surse dacă FIECARE noapte a lor e acoperită de o astfel de rezervare, pe aceeași unitate: nu se mai arată separat.
+     * Zilele închise pe Booking care acoperă numai o parte (o noapte în plus poate fi o rezervare de pe Booking) se marchează „suprapus”:
+     * nu apar ca sosiri sau cazați în plus, ci sus, în portocaliu, de verificat.
      */
-    private static function mark_mirrors(&$list) {
-        $sure = array();
-        foreach ($list as $b) {
-            if ('rezervare' === $b['tip'] && '' !== $b['unitate']) {
-                $sure[$b['unitate'] . '|' . $b['sosire'] . '|' . $b['plecare']][] = $b['sursa'];
+    private static function mark_mirrors(&$list, $from, $to) {
+        $closures = array();
+        $lo = $from;
+        $hi = $to;
+        foreach ($list as $i => $b) {
+            if ('rezervare' !== $b['tip'] && '' !== $b['unitate']) {
+                $closures[] = $i;
+                $lo = min($lo, $b['sosire']);
+                $hi = max($hi, $b['plecare']);
             }
         }
-        foreach ($list as $i => $b) {
-            $k = $b['unitate'] . '|' . $b['sosire'] . '|' . $b['plecare'];
-            if ('rezervare' !== $b['tip'] && '' !== $b['unitate'] && isset($sure[$k]) && array_diff($sure[$k], array($b['sursa']))) {
+        if (!$closures) {
+            return;
+        }
+        // Rezervările sigure pe toată întinderea închiderilor (nu doar în fereastra cerută), cel mult 400 de zile în afara ei.
+        $lo = max($lo, self::add_days($from, -400));
+        $hi = min($hi, self::add_days($to, 400));
+        $sure_list = ($lo < $from || $hi > $to) ? self::collect($lo, $hi, false) : $list;
+        $nights = array();
+        $stays = array();
+        foreach ($sure_list as $b) {
+            if ('rezervare' !== $b['tip'] || '' === $b['unitate']) {
+                continue;
+            }
+            $stays[$b['unitate']][] = $b;
+            for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
+                $nights[$b['unitate']][$d][$b['sursa']] = true;
+            }
+        }
+        foreach ($closures as $i) {
+            $b = $list[$i];
+            $unit = $b['unitate'];
+            if (empty($stays[$unit])) {
+                continue;
+            }
+            $covered = true;
+            for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
+                $by = isset($nights[$unit][$d]) ? array_keys($nights[$unit][$d]) : array();
+                if (!array_diff($by, array($b['sursa']))) {
+                    $covered = false; // noaptea asta nu e explicată de o rezervare din altă sursă
+                    break;
+                }
+            }
+            if ($covered) {
                 $list[$i]['oglinda'] = true;
+                continue;
+            }
+            if ('ocupat' === $b['tip']) {
+                foreach ($stays[$unit] as $a) {
+                    if ($a['sursa'] !== $b['sursa'] && $a['sosire'] < $b['plecare'] && $b['sosire'] < $a['plecare']) {
+                        $list[$i]['suprapus'] = true;
+                        break;
+                    }
+                }
             }
         }
     }
@@ -710,7 +912,19 @@ final class GI_Rezervari_Panou {
                 $capacity[] = $run;
             }
         }
-        return array('dublu' => $double, 'capacitate' => $capacity);
+        // De verificat (portocaliu): zile închise pe Booking, care nu sunt oglinda unei rezervări, peste o rezervare confirmată.
+        $check = array();
+        foreach ($list as $b) {
+            if (!empty($b['suprapus']) && $b['plecare'] > $today) {
+                $check[] = array('cheie' => 'o|' . $b['cheie'], 'unitate' => $b['unitate'], 'sursa' => $b['sursa'], 'sosire' => max($b['sosire'], $today), 'plecare' => $b['plecare'], 'link' => 0 === strpos($b['cheie'], 'ical-') ? 'x-' . substr($b['cheie'], 5) : '');
+            }
+        }
+        return array('dublu' => $double, 'capacitate' => $capacity, 'verifica' => $check);
+    }
+
+    /** „Bungalow 1, 6–9 iun (Booking)” */
+    public static function check_text($c) {
+        return self::unit_label($c['unitate']) . ', ' . self::range_text($c['sosire'], $c['plecare']) . ' (' . GI_Ical::channel_label($c['sursa']) . ')';
     }
 
     /** Textul unei rezervări duble, fără nume: „Bungalow 2, 12–14 iun: Airbnb și Telefon”. */
@@ -738,6 +952,7 @@ final class GI_Rezervari_Panou {
         }
         $today = self::today();
         $c = self::conflicts(self::bookings($today, self::add_days($today, 400), false));
+        self::$page_conflicts = $c;
         $keys = array();
         $texts = array();
         foreach ($c['dublu'] as $x) {
@@ -758,11 +973,97 @@ final class GI_Rezervari_Panou {
                 $subject = 1 === count($new) ? 'Atenție, ' . lcfirst($new[0]) : 'Atenție: ' . count($new) . ' rezervări duble sau prea multe rezervări';
                 $body = implode("\n", $new) . "\n\n"
                     . 'Aceeași unitate pare rezervată de două ori în aceleași nopți. Verifică în Zona echipei → Rezervări: ' . GI_Zona::url('rezervari') . "\n"
-                    . 'Emailurile acestea se opresc din Zona echipei → Rezervări → Setări calendare.';
+                    . 'Emailurile acestea se opresc din Zona echipei → Rezervări → Setări.';
                 GI_Ical::mail($subject, $body);
             }
         }
         update_option(self::KNOWN_CONFLICTS, array_slice(array_values(array_unique($keys)), 0, 1000), false);
+    }
+
+    /**
+     * După o citire a calendarelor: dintre rândurile noi (încă nevăzute), cele care sunt doar oglinda unei rezervări pe care o avem deja
+     * (zile închise de 5starDesk pentru o rezervare din altă sursă) se marchează văzute, fără „Nou” și fără email. La fel orice închidere
+     * nevăzută care între timp a devenit oglindă (rezervarea a venit după ea). Zilele închise noi pe Booking se anunță abia după HOLD
+     * secunde (vezi HELD), numai dacă nici atunci nu sunt oglinda unei rezervări. Întoarce rândurile de anunțat.
+     *
+     * @param int[] $ids rândurile noi din gi_rez_ical
+     * @return array<int,array<string,string>>
+     */
+    public static function settle_new($ids) {
+        global $wpdb;
+        if (!self::exists()) {
+            return array();
+        }
+        $table = self::table_ical();
+        $now_ts = time();
+        $held = get_option(self::HELD, array());
+        $held = is_array($held) ? array_map('intval', $held) : array();
+        $held_before = $held;
+        $unseen = (array) $wpdb->get_results($wpdb->prepare("SELECT id, sursa, unitate, sosire, plecare, clasa FROM {$table} WHERE vazut IS NULL AND activ = 1 AND plecare > %s", self::today())); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $held_rows = array();
+        if ($held) {
+            $in = implode(',', array_map('intval', array_keys($held)));
+            $held_rows = (array) $wpdb->get_results("SELECT id, sursa, unitate, sosire, plecare, clasa, activ FROM {$table} WHERE id IN ({$in})"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        }
+        $out = array();
+        if ($unseen || $held_rows) {
+            $lo = '9999-12-31';
+            $hi = '0000-01-01';
+            foreach (array_merge($unseen, $held_rows) as $r) {
+                $lo = min($lo, (string) $r->sosire);
+                $hi = max($hi, (string) $r->plecare);
+            }
+            $mirror = array();
+            foreach (self::bookings($lo, $hi, false) as $b) {
+                if ($b['oglinda'] && in_array($b['sursa'], array('airbnb', 'booking'), true)) {
+                    $mirror[(int) $b['id']] = true;
+                }
+            }
+            $ids = array_flip(array_map('intval', (array) $ids));
+            $now = current_time('mysql', true);
+            $mail = function ($r) {
+                return array('sursa' => (string) $r->sursa, 'unitate' => (string) $r->unitate, 'sosire' => (string) $r->sosire, 'plecare' => (string) $r->plecare, 'clasa' => (string) $r->clasa);
+            };
+            foreach ($unseen as $r) {
+                $id = (int) $r->id;
+                if (isset($mirror[$id])) {
+                    $wpdb->update($table, array('vazut' => $now), array('id' => $id), array('%s'), array('%d'));
+                    unset($held[$id]);
+                } elseif (isset($ids[$id])) {
+                    if ('booking' === $r->sursa && 'ocupat' === $r->clasa) {
+                        $held[$id] = $now_ts; // emailul, peste HOLD secunde, dacă nu se dovedește oglinda unei rezervări
+                    } else {
+                        $out[] = $mail($r);
+                    }
+                }
+            }
+            $today = self::today();
+            foreach ($held_rows as $r) {
+                $id = (int) $r->id;
+                if (!isset($held[$id]) || !isset($held_before[$id])) {
+                    continue; // tocmai scos (oglindă) sau tocmai pus
+                }
+                if (!(int) $r->activ || (string) $r->plecare <= $today || isset($mirror[$id])) {
+                    unset($held[$id]); // a dispărut din calendar, s-a terminat sau e oglinda unei rezervări: fără email
+                } elseif ($now_ts - $held[$id] >= self::HOLD) {
+                    $out[] = $mail($r);
+                    unset($held[$id]);
+                }
+            }
+        }
+        $found = array();
+        foreach ($held_rows as $r) {
+            $found[(int) $r->id] = true;
+        }
+        foreach (array_keys($held_before) as $id) {
+            if (!isset($found[$id])) {
+                unset($held[$id]); // rândul nu mai există
+            }
+        }
+        if ($held !== $held_before) {
+            update_option(self::HELD, $held, false);
+        }
+        return $out;
     }
 
     /** Ce mai ocupă unitatea în zilele date (pentru avertismentul de la salvarea unei rezervări la telefon). */
@@ -793,6 +1094,8 @@ final class GI_Rezervari_Panou {
             self::post_save($id);
         } elseif ('anuleaza' === $action) {
             self::post_cancel($id);
+        } elseif ('sterge' === $action) {
+            self::post_delete($id);
         } elseif ('nota' === $action) {
             self::post_note($id);
         } elseif ('vazut' === $action) {
@@ -802,14 +1105,53 @@ final class GI_Rezervari_Panou {
         }
     }
 
-    /** Recitirea din fundal, la deschiderea panoului (din browser). Răspunde cu JSON: s-a schimbat ceva? */
-    private static function post_refresh_ajax() {
-        $nonce = sanitize_text_field((string) GI_Zona::posted('_gi_nonce'));
-        if (!wp_verify_nonce($nonce, 'gi_zona_rezervari_improspateaza') || !self::can_grid()) {
+    /**
+     * Amprenta datelor din panou (rezervări la telefon, calendare, comenzi de pe site): se schimbă numai când se schimbă ceva de arătat.
+     * Pagina deschisă o întreabă din când în când (numai citire din baza de date) și se reîncarcă dacă s-a schimbat.
+     */
+    public static function version() {
+        global $wpdb;
+        $parts = array((string) get_option(self::SITE_VER, ''), (array) get_option(self::SITE_QUEUE, array()));
+        if (self::exists()) {
+            $tel = self::table_tel();
+            $ical = self::table_ical();
+            $previous = $wpdb->suppress_errors(true);
+            $parts[] = $wpdb->get_row("SELECT COUNT(*), MAX(creat), MAX(modificat), MAX(anulat) FROM {$tel}", ARRAY_N); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $parts[] = $wpdb->get_row("SELECT COUNT(*), MAX(gasit), MAX(actualizat), MAX(modificat), SUM(CASE WHEN vazut IS NULL THEN 1 ELSE 0 END) FROM {$ical}", ARRAY_N); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $wpdb->suppress_errors($previous);
+        }
+        $feeds = array();
+        foreach (GI_Ical::feeds() as $f) {
+            $feeds[] = $f['canal'] . ':' . $f['unitate'];
+        }
+        $parts[] = $feeds;
+        return substr(md5(wp_json_encode($parts)), 0, 12);
+    }
+
+    /** Răspunsul la întrebarea paginii deschise („s-a schimbat ceva?”): numai citire, pentru oricine vede grila. */
+    public static function version_json() {
+        if (!self::can_grid()) {
             wp_send_json(array('ok' => false), 403);
         }
-        $r = GI_Ical::refresh(GI_Ical::FRESH, 18);
-        wp_send_json(array('ok' => true, 'schimbat' => (bool) $r['schimbat'], 'citite' => (int) $r['citite'], 'erori' => (int) $r['erori'], 'ocupat' => (bool) $r['ocupat']));
+        wp_send_json(array('ok' => true, 'versiune' => self::version()));
+    }
+
+    /**
+     * Recitirea la deschiderea panoului (o singură cerere din browser, numai pentru cine vede rezervările întregi): numai calendarele citite
+     * mai demult de 5 minute, în cel mult ~10 secunde. Pe o copie de test nu se citește nimic. Răspunde cu JSON: s-a schimbat ceva?
+     */
+    private static function post_refresh_ajax() {
+        $nonce = sanitize_text_field((string) GI_Zona::posted('_gi_nonce'));
+        if (!wp_verify_nonce($nonce, 'gi_zona_rezervari_improspateaza') || !self::can_full()) {
+            wp_send_json(array('ok' => false), 403);
+        }
+        $r = GI_Ical::refresh(GI_Ical::FRESH, 10, false);
+        wp_send_json(array('ok' => true, 'schimbat' => (bool) $r['schimbat'], 'citite' => (int) $r['citite'], 'erori' => (int) $r['erori'], 'ocupat' => (bool) $r['ocupat'], 'versiune' => self::version()));
+    }
+
+    /** „Actualizează acum” se vede: cine vede rezervările întregi, pe site-ul principal; pe o copie de test, numai administratorul. */
+    private static function can_refresh() {
+        return self::can_full() && GI_Ical::feeds() && (GI_Ical::is_primary() || self::can_settings());
     }
 
     private static function back_to_view() {
@@ -825,20 +1167,32 @@ final class GI_Rezervari_Panou {
 
     private static function post_refresh() {
         GI_Zona::check('rezervari_actualizeaza', 'rezervari');
-        if (!self::can_grid()) {
+        if (!self::can_full()) {
             GI_Zona::deny('rezervari');
         }
         if (!GI_Ical::feeds()) {
-            GI_Zona::flash(array('errors' => array('Calendarele Airbnb și Booking nu sunt legate încă.' . (self::can_settings() ? ' Le pui din „Setări calendare”.' : ''))));
+            GI_Zona::flash(array('errors' => array('Calendarele Airbnb și Booking nu sunt legate încă.' . (self::can_settings() ? ' Le pui din „Setări”.' : ''))));
             self::back_to_view();
         }
-        $r = GI_Ical::refresh(15, 18);
+        if (!self::can_refresh()) {
+            GI_Zona::flash(array('errors' => array('Pe copia de test calendarele le citește numai administratorul.')));
+            self::back_to_view();
+        }
+        $last = (int) get_option(GI_Ical::MANUAL, 0);
+        $wait = GI_Ical::MANUAL_GAP - (time() - $last);
+        if ($wait > 0) {
+            GI_Zona::flash(array('ok' => 'Calendarele au fost cerute acum ' . (int) (time() - $last) . ' secunde. Poți cere din nou peste ' . (int) $wait . ' secunde (Airbnb și Booking nu răspund mai repede la cereri dese).'));
+            self::back_to_view();
+        }
+        update_option(GI_Ical::MANUAL, time(), false);
+        $r = GI_Ical::refresh(GI_Ical::MANUAL_GAP, 10, true);
+        $later = $r['amanate'] ? ' ' . (int) $r['amanate'] . (1 === (int) $r['amanate'] ? ' calendar e' : ' calendare sunt') . ' în pauză după erori (reîncerc la ' . wp_date('H:i', $r['pauza']) . ').' : '';
         if ($r['ocupat']) {
-            GI_Zona::flash(array('ok' => 'Calendarele se citesc chiar acum (le-a cerut altcineva). Reîncarcă pagina peste câteva secunde.'));
+            GI_Zona::flash(array('ok' => 'Calendarele se citesc chiar acum (le-a cerut altcineva sau programarea). Reîncarcă pagina peste câteva secunde.'));
         } elseif ($r['erori']) {
-            GI_Zona::flash(array('errors' => array('Am citit ' . (int) $r['citite'] . ' calendare; ' . (int) $r['erori'] . ' nu s-au putut citi (vezi mai jos).')));
+            GI_Zona::flash(array('errors' => array('Am citit ' . (int) $r['citite'] . ' calendare; ' . (int) $r['erori'] . ' nu s-au putut citi (vezi mai jos).' . $later)));
         } else {
-            GI_Zona::flash(array('ok' => $r['citite'] ? 'Am citit din nou calendarele Airbnb și Booking.' : 'Calendarele erau citite chiar acum. Totul e la zi.'));
+            GI_Zona::flash(array('ok' => ($r['citite'] ? 'Am citit din nou calendarele Airbnb și Booking.' : 'Calendarele erau citite chiar acum. Totul e la zi.') . $later));
         }
         self::back_to_view();
     }
@@ -1006,6 +1360,27 @@ final class GI_Rezervari_Panou {
         GI_Zona::go('rezervari');
     }
 
+    /** Ștergerea de tot a unei rezervări la telefon (numai administratorul): rămâne doar în Istoric, fără date personale. */
+    private static function post_delete($id) {
+        GI_Zona::check('rezervari_sterge', 'rezervari', $id, '_gi_nonce_sterge');
+        if (!self::can_delete()) {
+            GI_Zona::deny('rezervari');
+        }
+        $row = ctype_digit((string) $id) ? self::phone_get((int) $id) : null;
+        if (!$row) {
+            GI_Zona::flash(array('errors' => array('Rezervarea nu există (poate a fost deja ștearsă).')));
+            GI_Zona::go('rezervari');
+        }
+        global $wpdb;
+        $wpdb->delete(self::table_tel(), array('id' => (int) $row->id), array('%d'));
+        if (class_exists('GI_Istoric')) {
+            GI_Istoric::log('rezervare_stearsa', 'T-' . (int) $row->id, array('unitate' => self::unit_label((string) $row->unitate), 'interval' => self::range_text((string) $row->sosire, (string) $row->plecare)));
+        }
+        self::check_conflicts(true);
+        GI_Zona::flash(array('ok' => 'Rezervarea a fost ștearsă de tot, cu numele și telefonul clientului.' . ((int) $row->anulata ? '' : ' Dacă ai închis zilele în 5starDesk sau pe site, deschide-le la loc.')));
+        GI_Zona::go('rezervari');
+    }
+
     private static function post_note($id) {
         $key = 0 === strpos((string) $id, 'x-') ? substr((string) $id, 2) : '';
         GI_Zona::check('rezervari_nota', 'rezervari', $id);
@@ -1076,14 +1451,26 @@ final class GI_Rezervari_Panou {
         }
         $urls = isset($_POST['url']) && is_array($_POST['url']) ? wp_unslash($_POST['url']) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $remove = isset($_POST['scoate']) && is_array($_POST['scoate']) ? wp_unslash($_POST['scoate']) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-        $r = GI_Ical::save_settings($urls, $remove, (string) GI_Zona::posted('email'), '1' === (string) GI_Zona::posted('emailuri'));
+        $r = GI_Ical::save_settings($urls, $remove, (string) GI_Zona::posted('email'), '1' === (string) GI_Zona::posted('emailuri'), '1' === (string) GI_Zona::posted('principal'));
+        $keep = trim((string) GI_Zona::posted('pastrare'));
+        if ('' !== $keep) {
+            if (!ctype_digit($keep) || (int) $keep < 1 || (int) $keep > 1095) {
+                $r['errors'][] = 'Numărul de zile pentru datele clienților trebuie să fie între 1 și 1095. Am păstrat ' . self::keep_days() . '.';
+            } elseif ((int) $keep !== self::keep_days()) {
+                update_option(self::KEEP, (int) $keep, false);
+                $r['changes'][] = 'datele clienților se șterg după ' . (int) $keep . ' zile';
+                self::purge_personal();
+            }
+        }
         if ($r['changes'] && class_exists('GI_Istoric')) {
             GI_Istoric::log('rezervare_setari', 'calendare', array('schimbari' => $r['changes']));
         }
         $ok = $r['changes'] ? 'Am salvat setările.' : 'Nu s-a schimbat nimic.';
         if (GI_Ical::feeds()) {
-            $read = GI_Ical::refresh(0, 18);
-            $ok .= ' Am citit ' . (int) $read['citite'] . ' calendare' . ($read['erori'] ? '; ' . (int) $read['erori'] . ' nu s-au putut citi (vezi mai jos).' : '.');
+            // Linkurile noi sau schimbate se citesc acum; celelalte, numai dacă n-au fost citite în ultimul minut.
+            $read = GI_Ical::refresh(GI_Ical::MANUAL_GAP, 10, true);
+            $ok .= ' Am citit ' . (int) $read['citite'] . ' calendare' . ($read['erori'] ? '; ' . (int) $read['erori'] . ' nu s-au putut citi (vezi mai jos).' : '.')
+                . ($read['amanate'] ? ' ' . (int) $read['amanate'] . ' în pauză după erori (reîncerc la ' . wp_date('H:i', $read['pauza']) . ').' : '');
         }
         GI_Zona::flash(array('ok' => $ok, 'errors' => array_merge($r['errors'], $r['warnings'])));
         GI_Zona::go('rezervari', 'setari');
@@ -1132,7 +1519,7 @@ final class GI_Rezervari_Panou {
             self::view_lists($view);
         }
         if (self::can_settings()) {
-            echo '<p class="gi-zona-foot"><a class="gi-text-link" href="' . esc_url(GI_Zona::url('rezervari', 'setari')) . '">Setări calendare (Airbnb, Booking) și emailuri</a></p>';
+            echo '<p class="gi-zona-foot"><a class="gi-text-link" href="' . esc_url(GI_Zona::url('rezervari', 'setari')) . '">Setări: calendare (Airbnb, Booking), emailuri, păstrarea datelor</a></p>';
         }
     }
 
@@ -1143,15 +1530,14 @@ final class GI_Rezervari_Panou {
 
     /** Rezervările duble și capacitatea (următoarele 400 de zile), calculate o singură dată pe pagină. */
     private static function page_conflicts() {
-        static $c = null;
-        if (null === $c) {
+        if (null === self::$page_conflicts) {
             $today = self::today();
-            $c = self::conflicts(self::bookings($today, self::add_days($today, 400), false));
+            self::$page_conflicts = self::conflicts(self::bookings($today, self::add_days($today, 400), false));
         }
-        return $c;
+        return self::$page_conflicts;
     }
 
-    /** Sus, pe fiecare ecran: rezervările duble (roșu), meniul, butoanele, citirea calendarelor, rezervările noi. */
+    /** Sus, pe fiecare ecran: rezervările duble (roșu), de verificat (portocaliu), meniul, butoanele, citirea calendarelor, rezervările noi. */
     private static function view_top($view, $full) {
         $c = self::page_conflicts();
         if ($c['dublu'] || $c['capacitate']) {
@@ -1172,6 +1558,14 @@ final class GI_Rezervari_Panou {
             }
             echo '</div>';
         }
+        if (!empty($c['verifica'])) {
+            echo '<div class="gi-zona-notice gi-rz-verifica" role="status"><p><strong>Verifică: zile ocupate pe Booking peste o rezervare confirmată</strong>. Pot fi doar zilele închise pentru ea sau o rezervare în plus pe Booking.' . ($full ? ' Deschide-le și alege ce sunt.' : '') . '</p><ul>';
+            foreach ($c['verifica'] as $x) {
+                $label = self::check_text($x);
+                echo '<li>' . ($full && '' !== $x['link'] ? '<a href="' . esc_url(GI_Zona::url('rezervari', $x['link'])) . '">' . esc_html($label) . '</a>' : esc_html($label)) . '</li>';
+            }
+            echo '</ul></div>';
+        }
         $base = GI_Zona::url('rezervari');
         if ($full) {
             $tabs = array('azi' => 'Astăzi', 'acum' => 'Acum în Grădină', 'zile' => 'Următoarele 14 zile', 'ocupare' => 'Ocupare');
@@ -1181,22 +1575,23 @@ final class GI_Rezervari_Panou {
                 echo '<a href="' . esc_url($url) . '"' . ($k === $view ? ' class="is-active" aria-current="page"' : '') . '>' . esc_html($label) . '</a>';
             }
             echo '</nav>';
-        }
-        echo '<div class="gi-rz-bara">';
-        if ($full) {
+            // Butoanele, numai pentru cine vede rezervările întregi (Vânzări doar se uită la grilă).
+            echo '<div class="gi-rz-bara">';
             echo '<a class="button button-primary" href="' . esc_url(GI_Zona::url('rezervari', 'nou')) . '">+ Rezervare la telefon</a>';
+            if (self::can_refresh()) {
+                echo '<form method="post" action="' . esc_url($base) . '" class="gi-rz-inline" data-gi-o-data><input type="hidden" name="gi_actiune" value="actualizeaza"><input type="hidden" name="vedere" value="' . esc_attr($view) . '"><input type="hidden" name="zile" value="' . esc_attr((string) self::days_param()) . '">'
+                    . GI_Zona::nonce_field('rezervari_actualizeaza') . '<button type="submit" class="button button-outline">Actualizează acum</button></form>';
+            }
+            echo '</div>';
         }
-        echo '<form method="post" action="' . esc_url($base) . '" class="gi-rz-inline" data-gi-o-data><input type="hidden" name="gi_actiune" value="actualizeaza"><input type="hidden" name="vedere" value="' . esc_attr($view) . '"><input type="hidden" name="zile" value="' . esc_attr((string) self::days_param()) . '">'
-            . GI_Zona::nonce_field('rezervari_actualizeaza') . '<button type="submit" class="button button-outline">Actualizează acum</button></form>';
-        echo '</div>';
-        self::view_sources();
+        self::view_sources($full);
         if ($full) {
             self::view_new();
         }
     }
 
-    /** „Airbnb: citit acum 3 min · Booking: …” și calendarele care nu s-au putut citi. */
-    private static function view_sources() {
+    /** „Airbnb: citit acum 3 min · Booking: …”, calendarele care nu s-au putut citi și datele pentru reîncărcarea paginii. */
+    private static function view_sources($full) {
         $status = GI_Ical::status();
         $parts = array();
         $errors = array();
@@ -1212,19 +1607,34 @@ final class GI_Rezervari_Panou {
                 $parts[] = $label . ': ' . ($s['niciodata'] ? 'necitit încă' : 'nu s-a putut citi');
             }
             foreach ($s['erori'] as $e) {
-                $errors[] = 'Nu s-a putut citi calendarul ' . $label . ' pentru ' . $e['unitate'] . ' (' . $e['text'] . '). Ultima citire reușită: ' . ($e['ok'] ? wp_date('d.m.Y, H:i', $e['ok']) : 'niciodată') . '.';
+                $errors[] = 'Nu s-a putut citi calendarul ' . $label . ' pentru ' . $e['unitate'] . ' (' . $e['text'] . '). Ultima citire reușită: ' . ($e['ok'] ? wp_date('d.m.Y, H:i', $e['ok']) : 'niciodată') . '.'
+                    . ($e['pauza'] ? ' Reîncerc la ' . wp_date('H:i', $e['pauza']) . '.' : '');
             }
         }
-        // Cu calendare legate, pagina le recitește din fundal: imediat, dacă sunt citite mai demult de 2 minute, apoi cât timp e deschisă.
-        $live = GI_Ical::feeds() ? ' data-gi-rz-improspatare data-url="' . esc_url(GI_Zona::url('rezervari')) . '" data-nonce="' . esc_attr(wp_create_nonce('gi_zona_rezervari_improspateaza')) . '" data-vechi="' . (GI_Ical::stale() ? '1' : '0') . '"' : '';
-        echo '<p class="gi-rz-surse"' . $live . '>'
+        $primary = GI_Ical::is_primary();
+        if (GI_Ical::feeds() && !$primary) {
+            $main = GI_Ical::main_host();
+            echo '<div class="gi-zona-notice gi-rz-copie" role="status"><p><strong>Copie de test: calendarele nu se citesc automat</strong> și nu pleacă emailuri'
+                . ('' !== $main ? ' (site-ul principal e ' . esc_html($main) . ')' : '') . '.'
+                . (self::can_settings() ? ' Le poți citi tu, cu „Actualizează acum”.' : '') . '</p></div>';
+        }
+        if (self::$index_missing) {
+            echo '<div class="gi-zona-notice" role="status"><p>Comenzile de pe site se citesc acum, în fundal (prima dată durează câteva minute). Pagina se reîncarcă singură când sunt gata.</p></div>';
+        }
+        // Pagina întreabă din când în când „s-a schimbat ceva?” (numai citire din baza de date) și se reîncarcă singură.
+        // La deschidere, cine vede rezervările întregi cere o dată, pe site-ul principal, calendarele citite mai demult de 5 minute.
+        $live = ' data-gi-rz-live data-url="' . esc_url(GI_Zona::url('rezervari')) . '" data-versiune="' . esc_attr(self::version()) . '"';
+        if ($full && $primary && GI_Ical::feeds()) {
+            $live .= ' data-nonce="' . esc_attr(wp_create_nonce('gi_zona_rezervari_improspateaza')) . '" data-vechi="' . (GI_Ical::stale() ? '1' : '0') . '"';
+        }
+        echo '<p class="gi-rz-surse"' . $live . '>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             . esc_html(implode(' · ', $parts)) . ' <span data-gi-rz-msg aria-live="polite"></span></p>';
         if ($errors) {
             echo '<div class="gi-zona-notice gi-zona-err gi-rz-erori" role="status"><ul>';
             foreach ($errors as $e) {
                 echo '<li>' . esc_html($e) . '</li>';
             }
-            echo '</ul><p class="gi-zona-mic">Până se citesc din nou, vezi ultimele zile citite. ' . (self::can_settings() ? 'Dacă se repetă, verifică linkul în Setări calendare.' : 'Dacă se repetă, anunță proprietara.') . '</p></div>';
+            echo '</ul><p class="gi-zona-mic">Până se citesc din nou, vezi ultimele zile citite. ' . (self::can_settings() ? 'Dacă se repetă, verifică linkul în Setări.' : 'Dacă se repetă, anunță proprietara.') . '</p></div>';
         }
     }
 
@@ -1306,7 +1716,7 @@ final class GI_Rezervari_Panou {
     /** Rezervările care apar în liste: fără zilele blocate și fără „oglinzile” rezervărilor din altă sursă. */
     private static function for_lists($list) {
         return array_values(array_filter($list, function ($b) {
-            return 'blocare' !== $b['tip'] && !$b['oglinda'];
+            return 'blocare' !== $b['tip'] && !$b['oglinda'] && empty($b['suprapus']);
         }));
     }
 
@@ -1514,6 +1924,7 @@ final class GI_Rezervari_Panou {
         }
         if ($row && (int) $row->anulata) {
             echo '<div class="gi-zona-card"><h2>Rezervare anulată</h2><p>' . esc_html(self::unit_label((string) $row->unitate) . ', ' . self::range_text((string) $row->sosire, (string) $row->plecare)) . '. Anulată pe ' . esc_html(wp_date('d.m.Y, H:i', strtotime($row->anulat . ' UTC'))) . '.</p></div>';
+            self::delete_card($row);
             return;
         }
         $today = self::today();
@@ -1586,7 +1997,27 @@ final class GI_Rezervari_Panou {
                 </form>
                 <p class="gi-zona-mic">Adăugată pe <?php echo esc_html(wp_date('d.m.Y, H:i', strtotime($row->creat . ' UTC'))); ?><?php $by = get_userdata((int) $row->creat_de); echo $by ? ' de ' . esc_html($by->display_name) : ''; ?>.</p>
             </div>
+            <?php self::delete_card($row); ?>
         <?php endif;
+    }
+
+    /** „Șterge de tot” (numai administratorul): rezervarea dispare cu numele și telefonul; în Istoric rămân doar unitatea și zilele. */
+    private static function delete_card($row) {
+        if (!self::can_delete()) {
+            return;
+        }
+        $action = GI_Zona::url('rezervari', (string) (int) $row->id);
+        ?>
+        <div class="gi-zona-card">
+            <h2>Ștergere</h2>
+            <p>Ștergi rezervarea de tot, cu numele și telefonul clientului (de exemplu, dacă îți cere asta sau a fost scrisă din greșeală). În Istoric rămân doar unitatea și zilele.</p>
+            <form method="post" action="<?php echo esc_url($action); ?>" data-gi-o-data>
+                <input type="hidden" name="gi_actiune" value="sterge">
+                <input type="hidden" name="_gi_nonce_sterge" value="<?php echo esc_attr(wp_create_nonce('gi_zona_rezervari_sterge')); ?>">
+                <p><button type="submit" class="button button-outline gi-rz-sterge" data-gi-confirma="Ștergi rezervarea de tot? Nu se mai poate aduce înapoi.">Șterge de tot</button></p>
+            </form>
+        </div>
+        <?php
     }
 
     /** O rezervare din calendarul Airbnb sau Booking: echipa scrie numele, telefonul, persoanele și o notă. */
@@ -1643,7 +2074,7 @@ final class GI_Rezervari_Panou {
         <?php
     }
 
-    /** Setările calendarelor: numai administratorul. Linkurile salvate nu se mai arată întregi. */
+    /** Setările (numai administratorul): calendarele, emailurile, păstrarea datelor clienților. Linkurile salvate nu se mai arată întregi. */
     private static function view_settings() {
         if (!self::can_settings()) {
             echo '<div class="gi-zona-card"><p>Numai proprietara schimbă calendarele.</p></div>';
@@ -1652,6 +2083,13 @@ final class GI_Rezervari_Panou {
         $s = GI_Ical::settings();
         $state = GI_Ical::state();
         $units = self::grid_units();
+        $main = GI_Ical::main_host();
+        $here = GI_Ical::host_now();
+        if ('' !== $main && !GI_Ical::is_primary()) {
+            echo '<div class="gi-zona-notice gi-rz-copie" role="status"><p><strong>Copie de test</strong>: '
+                . ($main !== $here ? 'site-ul principal e ' . esc_html($main) . ', acesta e ' . esc_html($here) . '.' : 'WordPress e marcat aici ca mediu de test (WP_ENVIRONMENT_TYPE).')
+                . ' Calendarele nu se citesc singure și nu pleacă emailuri. Le poți citi manual, cu „Actualizează acum”.</p></div>';
+        }
         ?>
         <div class="gi-zona-card">
             <h2>Calendarele Airbnb și Booking</h2>
@@ -1692,11 +2130,138 @@ final class GI_Rezervari_Panou {
                     <label class="gi-zona-radio"><input type="checkbox" name="emailuri" value="1" <?php checked(!empty($s['emailuri'])); ?>> Trimite un email la o rezervare nouă de pe Airbnb sau Booking și la o rezervare dublă</label>
                     <label for="gi-rz-email">Adresa <span class="gi-zona-mic">(gol = <?php echo esc_html((string) get_option('admin_email')); ?>)</span></label>
                     <input type="email" id="gi-rz-email" name="email" value="<?php echo esc_attr($s['email']); ?>" autocomplete="off">
-                    <p class="gi-zona-mic">Emailurile nu au nume sau telefoane: numai unitatea și zilele. La prima citire a unui calendar nu pleacă nimic (rezervările de dinainte nu sunt „noi”).</p>
+                    <p class="gi-zona-mic">Emailurile nu au nume sau telefoane: numai unitatea și zilele. La prima citire a unui calendar nu pleacă nimic (rezervările de dinainte nu sunt „noi”). Pleacă numai de pe site-ul principal<?php echo '' !== $main ? ' (' . esc_html($main) . ')' : ''; ?>, niciodată de pe o copie de test.</p>
+                    <?php if ('' !== $main && $main !== $here) : ?>
+                        <label class="gi-zona-radio"><input type="checkbox" name="principal" value="1"> Acesta (<?php echo esc_html($here); ?>) e acum site-ul principal: citește calendarele singur și trimite emailuri</label>
+                    <?php endif; ?>
+                </fieldset>
+                <fieldset>
+                    <legend>Datele clienților</legend>
+                    <label for="gi-rz-pastrare">Numele, telefonul și nota se șterg singure după atâtea zile de la plecare sau de la anulare</label>
+                    <input type="number" id="gi-rz-pastrare" name="pastrare" min="1" max="1095" value="<?php echo esc_attr((string) self::keep_days()); ?>" inputmode="numeric">
+                    <p class="gi-zona-mic">Rămân unitatea, zilele, starea și suma, pentru socoteli. La rezervările la telefon poți folosi și „Șterge de tot”, din pagina rezervării.</p>
                 </fieldset>
                 <p><button type="submit" class="button button-primary">Salvează și citește calendarele</button></p>
             </form>
         </div>
         <?php
+    }
+
+    /* ---------- Cererile de date personale (WordPress: Unelte → Exportă / Șterge datele personale) ---------- */
+
+    public static function register_exporter($exporters) {
+        $exporters['gradina-ielelor-rezervari'] = array('exporter_friendly_name' => 'Grădina Ielelor: rezervări din Zona echipei', 'callback' => array(__CLASS__, 'privacy_export'));
+        return $exporters;
+    }
+
+    public static function register_eraser($erasers) {
+        $erasers['gradina-ielelor-rezervari'] = array('eraser_friendly_name' => 'Grădina Ielelor: rezervări din Zona echipei', 'callback' => array(__CLASS__, 'privacy_erase'));
+        return $erasers;
+    }
+
+    /** Un telefon comparabil: numai cifrele, cu +40 / 0040 scris ca 0 (0722 111 222 = +40 722 111 222). Sub 6 cifre: nimic. */
+    public static function phone_key($v) {
+        $d = preg_replace('/\D+/', '', (string) $v);
+        if (0 === strpos($d, '0040')) {
+            $d = '0' . substr($d, 4);
+        } elseif (11 === strlen($d) && 0 === strpos($d, '40')) {
+            $d = '0' . substr($d, 2);
+        }
+        return strlen($d) >= 6 ? $d : '';
+    }
+
+    /**
+     * Telefoanele și numele unui client, după adresa de email a cererii: din contul lui și din comenzile lui de pe site (WooCommerce).
+     * Rezervările din panou nu au email; telefonul e singura legătură sigură.
+     *
+     * @return array{telefoane:array<string,bool>,nume:array<string,bool>}
+     */
+    private static function privacy_keys($email) {
+        $phones = array();
+        $names = array();
+        $email = sanitize_email((string) $email);
+        if (!is_email($email)) {
+            return array('telefoane' => $phones, 'nume' => $names);
+        }
+        $add = function ($phone, $first, $last) use (&$phones, &$names) {
+            $k = self::phone_key($phone);
+            if ('' !== $k) {
+                $phones[$k] = true;
+            }
+            $n = self::plain(trim($first . ' ' . $last));
+            if (mb_strlen($n) >= 5 && false !== strpos($n, ' ')) {
+                $names[$n] = true; // prenume și nume, nu doar unul
+            }
+        };
+        $user = get_user_by('email', $email);
+        if ($user) {
+            $add(get_user_meta($user->ID, 'billing_phone', true), get_user_meta($user->ID, 'billing_first_name', true), get_user_meta($user->ID, 'billing_last_name', true));
+        }
+        if (function_exists('wc_get_orders')) {
+            foreach ((array) wc_get_orders(array('billing_email' => $email, 'type' => 'shop_order', 'status' => 'any', 'limit' => 200)) as $o) {
+                $add($o->get_billing_phone(), $o->get_billing_first_name(), $o->get_billing_last_name());
+            }
+        }
+        return array('telefoane' => $phones, 'nume' => $names);
+    }
+
+    /**
+     * Rândurile din panou care țin de client: după telefon (exact, după phone_key) și, numai la export, și după numele întreg (exact,
+     * fără diferență de litere mari sau diacritice).
+     *
+     * @return array<int,array{tabel:string,row:object}>
+     */
+    private static function privacy_rows($keys, $by_name) {
+        global $wpdb;
+        $out = array();
+        if (!self::exists() || (!$keys['telefoane'] && (!$by_name || !$keys['nume']))) {
+            return $out;
+        }
+        foreach (array('telefon' => self::table_tel(), 'ical' => self::table_ical()) as $kind => $table) {
+            $rows = $wpdb->get_results("SELECT * FROM {$table} WHERE telefon <> '' OR nume <> ''"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            foreach ((array) $rows as $r) {
+                $phone = self::phone_key($r->telefon);
+                $hit = ('' !== $phone && isset($keys['telefoane'][$phone])) || ($by_name && '' !== $r->nume && isset($keys['nume'][self::plain($r->nume)]));
+                if ($hit) {
+                    $out[] = array('tabel' => $kind, 'row' => $r);
+                }
+            }
+        }
+        return $out;
+    }
+
+    public static function privacy_export($email, $page = 1) {
+        $items = array();
+        foreach (self::privacy_rows(self::privacy_keys($email), true) as $x) {
+            $r = $x['row'];
+            $data = array(
+                array('name' => 'Sursa', 'value' => 'telefon' === $x['tabel'] ? 'rezervare la telefon' : GI_Ical::channel_label((string) $r->sursa)),
+                array('name' => 'Unitatea', 'value' => self::unit_label((string) $r->unitate)),
+                array('name' => 'Sosire', 'value' => (string) $r->sosire),
+                array('name' => 'Plecare', 'value' => (string) $r->plecare),
+                array('name' => 'Nume', 'value' => (string) $r->nume),
+                array('name' => 'Telefon', 'value' => (string) $r->telefon),
+                array('name' => 'Persoane', 'value' => (string) (int) $r->persoane),
+                array('name' => 'Notă', 'value' => (string) $r->nota),
+            );
+            $items[] = array('group_id' => 'gi-rezervari', 'group_label' => 'Rezervări (Grădina Ielelor)', 'item_id' => 'gi-rez-' . $x['tabel'] . '-' . (int) $r->id, 'data' => $data);
+        }
+        return array('data' => $items, 'done' => true);
+    }
+
+    /** Ștergerea: numai după telefon (exact). Numele singur nu ajunge: două persoane pot avea același nume. */
+    public static function privacy_erase($email, $page = 1) {
+        global $wpdb;
+        $keys = self::privacy_keys($email);
+        $n = 0;
+        foreach (self::privacy_rows($keys, false) as $x) {
+            $table = 'telefon' === $x['tabel'] ? self::table_tel() : self::table_ical();
+            $n += (int) $wpdb->update($table, array('nume' => '', 'telefon' => '', 'nota' => null), array('id' => (int) $x['row']->id), array('%s', '%s', '%s'), array('%d'));
+        }
+        $messages = array();
+        if (!$keys['telefoane']) {
+            $messages[] = 'Rezervări (Zona echipei): nu am găsit un telefon pentru această adresă (din cont sau din comenzi), deci nu am șters nimic acolo. O rezervare la telefon o ștergi din Zona echipei → Rezervări → rezervarea → Șterge de tot.';
+        }
+        return array('items_removed' => $n > 0, 'items_retained' => false, 'messages' => $messages, 'done' => true);
     }
 }

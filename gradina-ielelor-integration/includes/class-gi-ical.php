@@ -3,25 +3,33 @@
  * Calendarele Airbnb și Booking (iCal), citite direct de site-ul nostru, fără alt serviciu la mijloc.
  *
  * Fiecare unitate (Glamping 1–4, Bungalow 1–4) are pe Airbnb și pe Booking un link de export al calendarului (.ics). Proprietara le pune în
- * Zona echipei → Rezervări → Setări calendare (numai administratorul). Linkurile sunt SECRETE: stau numai în baza de date a site-ului,
+ * Zona echipei → Rezervări → Setări (numai administratorul). Linkurile sunt SECRETE: stau numai în baza de date a site-ului,
  * nu se scriu în istoric, în emailuri sau în mesajele de eroare și nu se mai arată întregi după salvare.
  *
- * Cum se citesc:
- *  - la deschiderea panoului „Rezervări”, calendarele citite acum mai mult de 2 minute se recitesc (în fundal, din browser; pagina se reîncarcă
- *    singură dacă a apărut ceva nou);
+ * Cum se citesc (blând cu Airbnb și Booking, care limitează cererile prea dese):
  *  - la fiecare 5 minute, din WP-Cron (programare proprie, oprită la dezactivarea pluginului); WP-Cron rulează numai când cineva deschide site-ul,
  *    de aceea docs/rezervari-panou.md explică cum se pune o sarcină cron adevărată în cPanel;
- *  - cu butonul „Actualizează acum”.
- * Airbnb și Booking își actualizează ele însele exportul calendarului la câteva minute sau mai rar: „imediat” înseamnă cât de repede
- * actualizează ele exportul, plus cel mult 5 minute.
+ *  - la deschiderea panoului „Rezervări”, numai calendarele citite acum mai mult de 5 minute (o singură cerere, din browser);
+ *  - cu butonul „Actualizează acum”, cel mult o dată pe minut.
+ * Fiecare citire întreabă „s-a schimbat ceva?” (ETag / If-Modified-Since), iar un calendar care dă eroare (429, 5xx, rețea) se reîncearcă
+ * după o pauză care se dublează, până la cel mult o oră. O citire din pagină durează cel mult ~10 secunde; ce nu încape se citește data viitoare.
+ * Airbnb și Booking își actualizează ele însele exportul la câteva minute sau mai rar: „imediat” înseamnă cât de repede actualizează ele
+ * exportul, plus cel mult 5 minute.
  *
- * Ce se păstrează: pentru fiecare zi ocupată din calendar, unitatea, sosirea, plecarea, felul („rezervare” la Airbnb „Reserved”, „blocare” la
+ * Siguranță: numai https (și la redirecționări, cel mult 2), adresa trebuie să ducă la un server din internet (nu în rețeaua internă:
+ * 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, IPv6 ULA și link-local), verificat pe IP-ul găsit chiar la citire.
+ *
+ * Copie de test (staging): calendarele se citesc singure și pleacă emailuri numai pe site-ul principal (adresa salvată la setări, azi
+ * gradina-ielelor.ro, și mediul „production”). Pe o copie, administratorul poate citi manual, dar emailurile nu pleacă niciodată.
+ *
+ * Ce se păstrează: pentru fiecare perioadă ocupată din calendar, unitatea, sosirea, plecarea, felul („rezervare” la Airbnb „Reserved”, „blocare” la
  * Airbnb „Not available”, „ocupat” la Booking „CLOSED - Not available”, unde nu se poate ști) și UID-ul din calendar. Descrierea evenimentului
- * (la Airbnb: linkul rezervării și ultimele cifre ale telefonului) NU se păstrează. Numele, telefonul, persoanele și nota le poate scrie echipa.
- * Rândurile cu plecarea mai veche de 90 de zile se șterg singure.
+ * (la Airbnb: linkul rezervării și ultimele cifre ale telefonului) NU se păstrează. Numele, telefonul, persoanele și nota le poate scrie echipa;
+ * numele, telefonul și nota se șterg singure după numărul de zile din setări (GI_Rezervari_Panou::purge_personal).
  *
  * Rezervări noi: o rezervare care apare într-un calendar deja citit (nu la prima citire a lui) e marcată „Nou” până o vede cineva din echipă
- * și, dacă emailurile sunt pornite, se trimite un email fără date personale (calendarele nu au nume sau telefoane).
+ * și, dacă emailurile sunt pornite, se trimite un email fără date personale. Zilele închise care doar oglindesc o rezervare pe care o avem deja
+ * (din altă sursă) nu sunt „noi”.
  *
  * Disponibilitatea de pe site (BRW, OVABRW) NU se atinge aici: modulul de rezervări își are propriul import de calendare.
  */
@@ -33,11 +41,25 @@ final class GI_Ical {
     const SETTINGS = 'gi_ical_setari';
     const STATE = 'gi_ical_stare';
     const ACTIVE = 'gi_ical_activ';
+    const HOST = 'gi_ical_gazda';
+    const MANUAL = 'gi_ical_manual';
     const CRON = 'gi_rezervari_ical';
     const SCHEDULE = 'gi_5min';
+    /** Rând în wp_options folosit ca lacăt (pus atomic, cu INSERT IGNORE): o singură citire odată. */
     const LOCK = 'gi_ical_lacat';
-    /** Secunde: la deschiderea panoului se recitesc calendarele citite mai demult de atât. */
-    const FRESH = 120;
+    const LOCK_TTL = 90;
+    /** Secunde: la deschiderea panoului se recitesc numai calendarele citite mai demult de atât. */
+    const FRESH = 300;
+    /** Secunde între două apăsări pe „Actualizează acum”. */
+    const MANUAL_GAP = 60;
+    /** Secunde: cât așteaptă o citire (cu tot cu redirecționări). */
+    const TIMEOUT = 6;
+    const MAX_REDIRECTS = 2;
+    /** Pauza după o eroare: 5 min, apoi dublă, cel mult o oră. */
+    const BACKOFF_BASE = 300;
+    const BACKOFF_MAX = 3600;
+    /** La atâtea ore se cere calendarul întreg, chiar dacă serverul ar spune „neschimbat”. */
+    const FULL_EVERY = 21600;
     /** Cel mult atâtea evenimente dintr-un calendar (un calendar adevărat al unei unități are câteva zeci). */
     const MAX_EVENTS = 3000;
 
@@ -58,6 +80,33 @@ final class GI_Ical {
         return isset($c[$channel]) ? $c[$channel] : $channel;
     }
 
+    /* ---------- Site-ul principal (nu o copie de test) ---------- */
+
+    private static function norm_host($host) {
+        $host = strtolower(trim((string) $host));
+        return 0 === strpos($host, 'www.') ? substr($host, 4) : $host;
+    }
+
+    /** Numele serverului acestui site (fără „www.”). */
+    public static function host_now() {
+        return self::norm_host(wp_parse_url(home_url(), PHP_URL_HOST));
+    }
+
+    /** Site-ul principal, salvat la setări (azi gradina-ielelor.ro). */
+    public static function main_host() {
+        return self::norm_host(get_option(self::HOST, ''));
+    }
+
+    /**
+     * E site-ul principal? Numai acolo se citesc calendarele singure și pleacă emailuri. O copie (staging) are altă adresă sau
+     * e marcată ca mediu de test (WP_ENVIRONMENT_TYPE).
+     */
+    public static function is_primary() {
+        $main = self::main_host();
+        $ok = '' !== $main && self::host_now() === $main && 'production' === wp_get_environment_type();
+        return (bool) apply_filters('gi_ical_site_principal', $ok);
+    }
+
     /* ---------- Programarea (WP-Cron) ---------- */
 
     public static function schedules($schedules) {
@@ -65,30 +114,46 @@ final class GI_Ical {
         return $schedules;
     }
 
-    /** Citirea la 5 minute e programată numai cât timp există cel puțin un link de calendar. */
+    /** Citirea la 5 minute e programată numai pe site-ul principal și numai cât timp există cel puțin un link de calendar. */
     public static function ensure_cron() {
-        $active = '1' === (string) get_option(self::ACTIVE);
+        $want = '1' === (string) get_option(self::ACTIVE) && self::is_primary();
         $next = wp_next_scheduled(self::CRON);
-        if ($active && !$next) {
+        if ($want && !$next) {
             wp_schedule_event(time() + 60, self::SCHEDULE, self::CRON);
-        } elseif (!$active && $next) {
+        } elseif (!$want && $next) {
             wp_clear_scheduled_hook(self::CRON);
         }
     }
 
-    /** La dezactivarea pluginului: se opresc citirea la 5 minute și verificarea programată a rezervărilor duble. */
+    /** La dezactivarea pluginului: se opresc citirea la 5 minute, verificarea rezervărilor duble și curățenia zilnică. */
     public static function deactivate() {
         wp_clear_scheduled_hook(self::CRON);
         wp_clear_scheduled_hook(GI_Rezervari_Panou::CONFLICT_EVENT);
+        wp_clear_scheduled_hook(GI_Rezervari_Panou::DAILY);
+        wp_clear_scheduled_hook(GI_Rezervari_Panou::INDEX_EVENT);
     }
 
     public static function cron() {
-        if (!self::feeds()) {
-            update_option(self::ACTIVE, '0', true);
+        if (!self::feeds() || !self::is_primary()) {
+            if (!self::feeds()) {
+                update_option(self::ACTIVE, '0', true);
+            }
             wp_clear_scheduled_hook(self::CRON);
             return;
         }
-        self::refresh(60, 20);
+        self::refresh(60, 20, false);
+        self::release_held();
+    }
+
+    /** Emailurile ținute pentru zilele închise noi pe Booking (vezi GI_Rezervari_Panou::HELD), chiar dacă acum nu s-a citit nimic. */
+    private static function release_held() {
+        if (!get_option(GI_Rezervari_Panou::HELD)) {
+            return;
+        }
+        $rows = GI_Rezervari_Panou::settle_new(array());
+        if ($rows) {
+            self::notify_new($rows);
+        }
     }
 
     /* ---------- Setări (numai administratorul) ---------- */
@@ -133,11 +198,111 @@ final class GI_Ical {
         return $out;
     }
 
-    /** Linkul e bun? Numai https, adresă validă. (Pe WordPress-ul local de test, un filtru poate permite și http://127.0.0.1.) */
+    /**
+     * Linkul arată bine? Numai forma lui: https, un nume de server, portul 443, fără spații sau ghilimele. NU se întreabă DNS-ul aici
+     * (o problemă de rețea nu face linkul „greșit”); serverul și IP-ul se verifică la citire. (Pe WordPress-ul local de test, un filtru
+     * poate permite și http://127.0.0.1.)
+     */
     public static function url_ok($url) {
         $url = trim((string) $url);
-        $ok = strlen($url) <= 2000 && 0 === stripos($url, 'https://') && false !== wp_http_validate_url($url) && !preg_match('/[\s<>"\']/', $url);
+        $ok = false;
+        if ('' !== $url && strlen($url) <= 2000 && !preg_match('/[\s<>"\'\\\\]/', $url)) {
+            $p = wp_parse_url($url);
+            $host = is_array($p) && isset($p['host']) ? strtolower((string) $p['host']) : '';
+            $ok = is_array($p)
+                && isset($p['scheme']) && 'https' === strtolower((string) $p['scheme'])
+                && '' !== $host && (preg_match('/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/', $host) || preg_match('/^\[[0-9a-f:.]+\]$/', $host))
+                && empty($p['user']) && empty($p['pass'])
+                && (!isset($p['port']) || 443 === (int) $p['port']);
+        }
         return (bool) apply_filters('gi_ical_url_ok', $ok, $url);
+    }
+
+    /**
+     * Un IP din internet (nu din rețeaua internă)? Refuză: 0/8, 10/8, 100.64/10, 127/8, 169.254/16, 172.16/12, 192.0.0/24, 192.168/16, 198.18/15,
+     * 224/4 și mai sus; IPv6: ::, ::1, fc00::/7 (ULA), fe80::/10 (link-local), ff00::/8, și IPv4 ascuns în IPv6 (::ffff:a.b.c.d, 64:ff9b::/96).
+     */
+    public static function ip_public($ip) {
+        $ip = trim((string) $ip, '[] ');
+        $bin = filter_var($ip, FILTER_VALIDATE_IP) ? inet_pton($ip) : false;
+        if (false === $bin) {
+            return false;
+        }
+        if (16 === strlen($bin)) {
+            if (0 === strncmp($bin, str_repeat("\0", 10) . "\xff\xff", 12) || 0 === strncmp($bin, "\x00\x64\xff\x9b" . str_repeat("\0", 8), 12)) {
+                return self::ip_public(inet_ntop(substr($bin, 12))); // IPv4 scris ca IPv6
+            }
+            foreach (array(array('::', 128), array('::1', 128), array('fc00::', 7), array('fe80::', 10), array('ff00::', 8), array('2001:db8::', 32)) as $net) {
+                if (self::in_net($bin, inet_pton($net[0]), $net[1])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        $nets = array(array('0.0.0.0', 8), array('10.0.0.0', 8), array('100.64.0.0', 10), array('127.0.0.0', 8), array('169.254.0.0', 16), array('172.16.0.0', 12),
+            array('192.0.0.0', 24), array('192.0.2.0', 24), array('192.168.0.0', 16), array('198.18.0.0', 15), array('198.51.100.0', 24), array('203.0.113.0', 24), array('224.0.0.0', 3));
+        foreach ($nets as $net) {
+            if (self::in_net($bin, inet_pton($net[0]), $net[1])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function in_net($bin, $net, $bits) {
+        $bytes = intdiv($bits, 8);
+        if ($bytes && 0 !== strncmp($bin, $net, $bytes)) {
+            return false;
+        }
+        $rest = $bits % 8;
+        if (!$rest) {
+            return true;
+        }
+        $mask = (0xff << (8 - $rest)) & 0xff;
+        return (ord($bin[$bytes]) & $mask) === (ord($net[$bytes]) & $mask);
+    }
+
+    /** IP-urile unui nume de server (IPv4 și IPv6). Fără răspuns de la DNS: listă goală. */
+    private static function resolve($host) {
+        $pre = apply_filters('gi_ical_resolve', null, $host); // numai pentru testul local
+        if (is_array($pre)) {
+            return array_values(array_filter(array_map('strval', $pre)));
+        }
+        $ips = @gethostbynamel($host); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+        $ips = is_array($ips) ? $ips : array();
+        if (function_exists('dns_get_record') && defined('DNS_AAAA')) {
+            $v6 = @dns_get_record($host, DNS_AAAA); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+            foreach ((array) $v6 as $r) {
+                if (!empty($r['ipv6'])) {
+                    $ips[] = (string) $r['ipv6'];
+                }
+            }
+        }
+        return array_values(array_unique($ips));
+    }
+
+    /**
+     * Unde duce linkul: array(host, port, ip, nume) sau un cod de eroare: „retea” (DNS nu răspunde), „blocat” (rețea internă).
+     *
+     * @return array{host:string,port:int,ip:string,nume:bool}|string
+     */
+    private static function target($url) {
+        $p = wp_parse_url($url);
+        $host = strtolower((string) $p['host']);
+        $scheme = strtolower((string) $p['scheme']);
+        $port = isset($p['port']) ? (int) $p['port'] : ('https' === $scheme ? 443 : 80);
+        $bare = trim($host, '[]');
+        $is_ip = (bool) filter_var($bare, FILTER_VALIDATE_IP);
+        $ips = $is_ip ? array($bare) : self::resolve($bare);
+        if (!$ips) {
+            return 'retea';
+        }
+        foreach ($ips as $ip) {
+            if (!apply_filters('gi_ical_ip_ok', self::ip_public($ip), $ip, $bare, $port)) {
+                return 'blocat';
+            }
+        }
+        return array('host' => $bare, 'port' => $port, 'ip' => $ips[0], 'nume' => !$is_ip);
     }
 
     /** Ce se arată după salvare: numai numele serverului (ex. „www.airbnb.com/…”), nu linkul întreg, care e secret. */
@@ -147,11 +312,12 @@ final class GI_Ical {
     }
 
     /**
-     * Salvează setările trimise din formular. Un câmp gol păstrează linkul salvat; bifa „scoate” îl șterge.
+     * Salvează setările trimise din formular. Un câmp gol păstrează linkul salvat; bifa „scoate” îl șterge. La prima salvare (sau cu bifa
+     * „acesta e site-ul principal”) se ține minte adresa acestui site: numai acolo se citesc calendarele singure și pleacă emailuri.
      *
      * @return array{errors:string[],warnings:string[],changes:string[]}
      */
-    public static function save_settings($urls, $remove, $email, $emails_on) {
+    public static function save_settings($urls, $remove, $email, $emails_on, $make_main = false) {
         $old = self::settings();
         $new = $old;
         $errors = array();
@@ -202,6 +368,12 @@ final class GI_Ical {
             $changes[] = $new['emailuri'] ? 'emailuri pornite' : 'emailuri oprite';
         }
         update_option(self::SETTINGS, $new, false);
+        if ('' === self::main_host() || ($make_main && self::main_host() !== self::host_now())) {
+            if ('' !== self::main_host()) {
+                $changes[] = 'site principal: ' . self::host_now();
+            }
+            update_option(self::HOST, self::host_now(), false);
+        }
         update_option(self::ACTIVE, self::feeds() ? '1' : '0', true);
         self::ensure_cron();
         return array('errors' => $errors, 'warnings' => $warnings, 'changes' => $changes);
@@ -209,7 +381,7 @@ final class GI_Ical {
 
     /* ---------- Citirea ---------- */
 
-    /** @return array<string,array<string,mixed>> starea fiecărui calendar: ultima citire reușită (ok), ultima încercare, eroarea */
+    /** @return array<string,array<string,mixed>> starea fiecărui calendar: ultima citire reușită (ok), ultima încercare, eroarea, pauza */
     public static function state() {
         $s = get_option(self::STATE, array());
         return is_array($s) ? $s : array();
@@ -219,12 +391,20 @@ final class GI_Ical {
         return $channel . ':' . $unit;
     }
 
-    /** Cel puțin un calendar a fost încercat mai demult de $age secunde (sau niciodată)? */
+    private static function state_defaults() {
+        return array('ok' => 0, 'incercat' => 0, 'eroare' => '', 'n' => 0, 'h' => '', 'hu' => '', 'etag' => '', 'lm' => '', 'plin' => 0, 'esecuri' => 0, 'pauza' => 0, 'cod' => 0);
+    }
+
+    /** Cel puțin un calendar (care nu e în pauză după erori) a fost încercat mai demult de $age secunde (sau niciodată)? */
     public static function stale($age = self::FRESH) {
         $state = self::state();
         foreach (self::feeds() as $f) {
             $id = self::feed_id($f['canal'], $f['unitate']);
-            if (empty($state[$id]['incercat']) || (time() - (int) $state[$id]['incercat']) >= $age) {
+            $st = isset($state[$id]) ? array_merge(self::state_defaults(), (array) $state[$id]) : self::state_defaults();
+            if ((int) $st['pauza'] > time() && $st['hu'] === substr(md5($f['url']), 0, 12)) {
+                continue;
+            }
+            if (!$st['incercat'] || (time() - (int) $st['incercat']) >= $age) {
                 return true;
             }
         }
@@ -232,103 +412,222 @@ final class GI_Ical {
     }
 
     /**
-     * Citește calendarele mai vechi de $max_age secunde (0 = toate), cel mult $budget secunde în total (plus o ultimă citire, de cel mult 8 secunde),
-     * ca să nu treacă de limita de timp a serverului. Cele încercate mai demult se citesc primele; ce nu încape se citește data viitoare.
-     *
-     * @return array{citite:int,erori:int,schimbat:bool,ocupat:bool}
+     * Lacătul citirii: un rând în wp_options pus cu INSERT IGNORE (atomic: dacă două cereri încearcă deodată, numai una reușește).
+     * Un lacăt rămas de la o citire întreruptă expiră după LOCK_TTL secunde și se preia tot atomic.
      */
-    public static function refresh($max_age = 0, $budget = 18) {
-        $out = array('citite' => 0, 'erori' => 0, 'schimbat' => false, 'ocupat' => false);
+    public static function lock() {
+        global $wpdb;
+        $now = time();
+        $previous = $wpdb->suppress_errors(true);
+        $got = (bool) $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", self::LOCK, (string) ($now + self::LOCK_TTL)));
+        if (!$got) {
+            $until = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK));
+            if ('' !== $until && (int) $until < $now) {
+                $got = (bool) $wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", (string) ($now + self::LOCK_TTL), self::LOCK, $until));
+            }
+        }
+        $wpdb->suppress_errors($previous);
+        wp_cache_delete(self::LOCK, 'options');
+        return $got;
+    }
+
+    public static function unlock() {
+        global $wpdb;
+        $wpdb->delete($wpdb->options, array('option_name' => self::LOCK), array('%s'));
+        wp_cache_delete(self::LOCK, 'options');
+    }
+
+    /** Pauza după a n-a eroare la rând: 5, 10, 20, 40, apoi 60 de minute (sau cât cere serverul, tot cel mult o oră). */
+    private static function backoff($failures, $retry_after) {
+        $wait = self::BACKOFF_BASE * (2 ** max(0, min(6, (int) $failures - 1)));
+        return (int) min(self::BACKOFF_MAX, max($wait, (int) $retry_after));
+    }
+
+    /**
+     * Citește calendarele mai vechi de $max_age secunde (0 = toate), fără cele în pauză după erori. O citire nouă începe numai dacă încape
+     * în $budget secunde (fiecare durează cel mult TIMEOUT). Cele încercate mai demult se citesc primele; ce nu încape se citește data viitoare.
+     * $manual = cerută de cineva din echipă (buton, setări): merge și pe o copie de test, dar și acolo fără emailuri.
+     *
+     * @return array{citite:int,erori:int,amanate:int,schimbat:bool,ocupat:bool,oprit:bool,pauza:int}
+     */
+    public static function refresh($max_age = 0, $budget = 10, $manual = false) {
+        $out = array('citite' => 0, 'erori' => 0, 'amanate' => 0, 'schimbat' => false, 'ocupat' => false, 'oprit' => false, 'pauza' => 0);
         $feeds = self::feeds();
         if (!$feeds) {
             return $out;
         }
-        if (get_transient(self::LOCK)) {
+        if (!$manual && !self::is_primary()) {
+            $out['oprit'] = true; // copie de test: calendarele nu se citesc singure
+            return $out;
+        }
+        if (!self::lock()) {
             $out['ocupat'] = true; // altă citire e în curs (alt coleg sau programarea): nu le cerem calendarele de două ori
             return $out;
         }
-        set_transient(self::LOCK, 1, 3 * MINUTE_IN_SECONDS);
         $start = microtime(true);
         $state = self::state();
+        $known = array();
+        foreach ($feeds as $f) {
+            $known[self::feed_id($f['canal'], $f['unitate'])] = true;
+        }
+        foreach (array_keys($state) as $id) {
+            if (!isset($known[$id])) {
+                unset($state[$id]); // numai un link scos din setări; cele necitite acum își păstrează starea
+            }
+        }
         usort($feeds, function ($a, $b) use ($state) {
             $ta = isset($state[$a['canal'] . ':' . $a['unitate']]['incercat']) ? (int) $state[$a['canal'] . ':' . $a['unitate']]['incercat'] : 0;
             $tb = isset($state[$b['canal'] . ':' . $b['unitate']]['incercat']) ? (int) $state[$b['canal'] . ':' . $b['unitate']]['incercat'] : 0;
             return $ta - $tb;
         });
-        $new_rows = array();
-        $known = array();
+        $new_ids = array();
         foreach ($feeds as $f) {
             $id = self::feed_id($f['canal'], $f['unitate']);
-            $known[$id] = true;
-            $st = isset($state[$id]) && is_array($state[$id]) ? $state[$id] : array();
-            $st = array_merge(array('ok' => 0, 'incercat' => 0, 'eroare' => '', 'n' => 0, 'h' => ''), $st);
-            if ($max_age > 0 && $st['incercat'] && (time() - (int) $st['incercat']) < $max_age) {
+            $st = isset($state[$id]) && is_array($state[$id]) ? array_merge(self::state_defaults(), $state[$id]) : self::state_defaults();
+            $hash = substr(md5($f['url']), 0, 12);
+            $new_link = $st['hu'] !== $hash;
+            if ($new_link) {
+                // link nou sau schimbat: se citește acum, fără pauză și fără „neschimbat” moștenite de la linkul vechi
+                $st = array_merge($st, array('pauza' => 0, 'esecuri' => 0, 'etag' => '', 'lm' => ''));
+            }
+            if (!$new_link && $max_age > 0 && $st['incercat'] && (time() - (int) $st['incercat']) < $max_age) {
                 continue;
             }
-            if ((microtime(true) - $start) > $budget) {
+            if ((int) $st['pauza'] > time()) {
+                $out['amanate']++; // după erori, așteptăm până la ora din „reîncerc la”
+                $out['pauza'] = $out['pauza'] ? min($out['pauza'], (int) $st['pauza']) : (int) $st['pauza'];
+                continue;
+            }
+            if ((microtime(true) - $start) + self::TIMEOUT > $budget) {
                 break; // restul, la următoarea citire
             }
-            $hash = substr(md5($f['url']), 0, 12);
             $first = empty($st['ok']) || $st['h'] !== $hash; // prima citire a acestui link: fără „Nou” și fără emailuri
-            $events = self::fetch($f['url']);
+            $cond = (!$first && (time() - (int) $st['plin']) < self::FULL_EVERY) ? array('etag' => $st['etag'], 'lm' => $st['lm']) : array();
+            $res = self::fetch($f['url'], $cond);
             $st['incercat'] = time();
-            if (is_array($events)) {
-                $r = self::store($f['canal'], $f['unitate'], $events, $first);
-                $new_rows = array_merge($new_rows, $r['noi']);
-                $out['schimbat'] = $out['schimbat'] || $r['schimbat'];
-                $st['ok'] = time();
-                $st['eroare'] = '';
-                $st['n'] = count($events);
-                $st['h'] = $hash;
+            $st['hu'] = $hash;
+            $st['cod'] = (int) $res['cod'];
+            if ($res['ok']) {
+                if (!$res['neschimbat']) {
+                    $r = self::store($f['canal'], $f['unitate'], $res['evenimente'], $first);
+                    $new_ids = array_merge($new_ids, $r['noi']);
+                    $out['schimbat'] = $out['schimbat'] || $r['schimbat'];
+                    $st['n'] = $r['n'];
+                    $st['plin'] = time();
+                }
+                $st = array_merge($st, array('ok' => time(), 'eroare' => '', 'h' => $hash, 'etag' => $res['etag'], 'lm' => $res['lm'], 'esecuri' => 0, 'pauza' => 0));
                 $out['citite']++;
             } else {
-                $st['eroare'] = (string) $events;
+                $st['eroare'] = $res['eroare'];
+                $st['esecuri'] = (int) $st['esecuri'] + 1;
+                $st['pauza'] = time() + self::backoff($st['esecuri'], $res['dupa']);
                 $out['erori']++;
             }
             $state[$id] = $st;
         }
-        foreach (array_keys($state) as $id) {
-            if (!isset($known[$id])) {
-                unset($state[$id]); // un link scos din setări
-            }
-        }
         update_option(self::STATE, $state, false);
-        delete_transient(self::LOCK);
+        self::unlock();
         if (!$out['citite'] && !$out['erori']) {
-            return $out; // toate erau citite de curând: nimic de verificat
+            return $out; // toate erau citite de curând (sau în pauză): nimic de verificat
         }
-        self::purge();
-        if ($new_rows) {
-            self::notify_new($new_rows);
+        $rows = GI_Rezervari_Panou::settle_new($new_ids);
+        if ($rows) {
+            self::notify_new($rows);
         }
         GI_Rezervari_Panou::check_conflicts(true);
         return $out;
     }
 
     /**
-     * Descarcă și citește un calendar. Întoarce lista evenimentelor sau un cod de eroare (adresa, retea, http, format).
+     * Descarcă și citește un calendar: numai https, cel mult MAX_REDIRECTS redirecționări (și ele https), fiecare server verificat
+     * (IP din internet) chiar înainte de cerere; cu cURL, cererea merge exact la IP-ul verificat. Cu $cond (etag, lm), întreabă
+     * „s-a schimbat ceva?”; 304 = neschimbat.
      *
-     * @return array<int,array<string,string>>|string
+     * @return array{ok:bool,eroare:string,evenimente:array<int,array<string,string>>,neschimbat:bool,etag:string,lm:string,dupa:int,cod:int}
      */
-    public static function fetch($url) {
-        if (!self::url_ok($url)) {
-            return 'adresa';
+    public static function fetch($url, $cond = array()) {
+        $out = array('ok' => false, 'eroare' => '', 'evenimente' => array(), 'neschimbat' => false, 'etag' => '', 'lm' => '', 'dupa' => 0, 'cod' => 0);
+        $start = microtime(true);
+        for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+            if (!self::url_ok($url)) {
+                $out['eroare'] = $hop ? 'redirect' : 'adresa';
+                return $out;
+            }
+            $target = self::target($url);
+            if (is_string($target)) {
+                $out['eroare'] = $target;
+                return $out;
+            }
+            $left = self::TIMEOUT - (microtime(true) - $start);
+            if ($left < 1) {
+                $out['eroare'] = 'retea';
+                return $out;
+            }
+            $headers = array('Accept' => 'text/calendar, text/plain;q=0.8, */*;q=0.5');
+            if (!empty($cond['etag'])) {
+                $headers['If-None-Match'] = (string) $cond['etag'];
+            }
+            if (!empty($cond['lm'])) {
+                $headers['If-Modified-Since'] = (string) $cond['lm'];
+            }
+            $pin = function ($handle) use ($target) {
+                // Cererea merge exact la IP-ul verificat mai sus (nu la altul, dacă DNS-ul s-ar schimba între timp).
+                if ($target['nume'] && defined('CURLOPT_RESOLVE') && $handle) {
+                    $ip = false !== strpos($target['ip'], ':') ? '[' . $target['ip'] . ']' : $target['ip'];
+                    curl_setopt($handle, CURLOPT_RESOLVE, array($target['host'] . ':' . $target['port'] . ':' . $ip)); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt
+                }
+            };
+            add_action('http_api_curl', $pin, 10, 1);
+            $response = wp_safe_remote_get($url, array(
+                'timeout' => max(1, (int) floor($left)),
+                'redirection' => 0, // redirecționările le urmăm noi, ca să verificăm fiecare adresă
+                'limit_response_size' => 3 * MB_IN_BYTES,
+                'headers' => $headers,
+            ));
+            remove_action('http_api_curl', $pin, 10);
+            if (is_wp_error($response)) {
+                $out['eroare'] = 'retea';
+                return $out;
+            }
+            $code = (int) wp_remote_retrieve_response_code($response);
+            $out['cod'] = $code;
+            if (in_array($code, array(301, 302, 303, 307, 308), true)) {
+                $location = trim((string) wp_remote_retrieve_header($response, 'location'));
+                if ('' === $location) {
+                    $out['eroare'] = 'http';
+                    return $out;
+                }
+                $url = WP_Http::make_absolute_url($location, $url);
+                continue;
+            }
+            if (304 === $code && $cond) {
+                $out['ok'] = true;
+                $out['neschimbat'] = true;
+                $out['etag'] = (string) $cond['etag'];
+                $out['lm'] = (string) $cond['lm'];
+                return $out;
+            }
+            if ($code < 200 || $code >= 300) {
+                $out['eroare'] = 'http';
+                $retry = trim((string) wp_remote_retrieve_header($response, 'retry-after'));
+                if (in_array($code, array(429, 503), true) && ctype_digit($retry)) {
+                    $out['dupa'] = (int) $retry;
+                }
+                return $out;
+            }
+            $events = self::parse((string) wp_remote_retrieve_body($response));
+            if (null === $events) {
+                $out['eroare'] = 'format';
+                return $out;
+            }
+            $out['ok'] = true;
+            $out['evenimente'] = $events;
+            $out['etag'] = substr(trim((string) wp_remote_retrieve_header($response, 'etag')), 0, 200);
+            $out['lm'] = substr(trim((string) wp_remote_retrieve_header($response, 'last-modified')), 0, 100);
+            return $out;
         }
-        $response = wp_safe_remote_get($url, array(
-            'timeout' => 8,
-            'redirection' => 3,
-            'limit_response_size' => 3 * MB_IN_BYTES,
-            'headers' => array('Accept' => 'text/calendar, text/plain;q=0.8, */*;q=0.5'),
-        ));
-        if (is_wp_error($response)) {
-            return 'retea';
-        }
-        $code = (int) wp_remote_retrieve_response_code($response);
-        if ($code < 200 || $code >= 300) {
-            return 'http';
-        }
-        $events = self::parse((string) wp_remote_retrieve_body($response));
-        return null === $events ? 'format' : $events;
+        $out['eroare'] = 'redirect'; // prea multe redirecționări
+        return $out;
     }
 
     /** Textul pe înțeles al unei erori de citire (fără linkul, care e secret). */
@@ -338,6 +637,8 @@ final class GI_Ical {
             'retea' => 'nu răspunde',
             'http' => 'răspunde cu o eroare',
             'format' => 'ce primim nu e un calendar',
+            'blocat' => 'adresa duce într-o rețea internă, nu o citim',
+            'redirect' => 'trimite mai departe la o adresă nepermisă',
         );
         return isset($map[$code]) ? $map[$code] : 'eroare necunoscută';
     }
@@ -464,49 +765,74 @@ final class GI_Ical {
     }
 
     /**
-     * Pune în baza de date evenimentele unui calendar. O rezervare apărută acum (nu la prima citire) rămâne „Nou” până o vede echipa.
-     * Dacă un calendar schimbă UID-urile la fiecare export, un eveniment cu aceleași zile ia locul celui dispărut (nu e „nou”).
+     * Pune în baza de date evenimentele unui calendar. Cheia unui eveniment e UID + ziua sosirii (unele calendare repetă același UID).
+     * Evenimentele terminate de mai mult timp decât păstrăm datele (setarea „zile”) nu se mai iau în seamă, iar o ședere deja terminată care
+     * dispare din calendar nu e „anulată”. O rezervare cu zilele schimbate (același UID) își păstrează notele echipei. Dacă un calendar schimbă
+     * UID-urile la fiecare export, un eveniment cu aceleași zile ia locul celui dispărut (nu e „nou”).
      *
-     * @return array{noi:array<int,array<string,string>>,schimbat:bool}
+     * @return array{noi:int[],schimbat:bool,n:int}
      */
     private static function store($channel, $unit, $events, $first) {
         global $wpdb;
         $table = GI_Rezervari_Panou::table_ical();
         $now = current_time('mysql', true);
         $today = wp_date('Y-m-d');
+        $floor = GI_Rezervari_Panou::keep_floor();
         $changed = false;
-        $new_rows = array();
+        $new_ids = array();
         $previous = $wpdb->suppress_errors(true);
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT id, cheie, sosire, plecare, clasa, activ FROM {$table} WHERE sursa = %s AND unitate = %s", $channel, $unit), OBJECT_K); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT id, cheie, uid, sosire, plecare, clasa, activ FROM {$table} WHERE sursa = %s AND unitate = %s AND plecare >= %s", $channel, $unit, $floor)); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $existing = array();
         foreach ((array) $rows as $r) {
             $existing[$r->cheie] = $r;
         }
         $current = array();
+        $uid_count = array();
         foreach ($events as $e) {
-            $current[md5($channel . '|' . $unit . '|' . $e['uid'])] = $e;
+            if ($e['plecare'] < $floor) {
+                continue; // terminat de mult: nu-l mai păstrăm
+            }
+            $current[md5($channel . '|' . $unit . '|' . $e['uid'] . '|' . $e['sosire'])] = $e;
+            $uid_count[$e['uid']] = isset($uid_count[$e['uid']]) ? $uid_count[$e['uid']] + 1 : 1;
         }
         $gone = array_diff_key($existing, $current);
         foreach ($current as $key => $e) {
             $class = self::classify($channel, $e['rezumat']);
             if (isset($existing[$key])) {
                 $r = $existing[$key];
-                if ($r->sosire !== $e['sosire'] || $r->plecare !== $e['plecare'] || $r->clasa !== $class || 1 !== (int) $r->activ) {
-                    $wpdb->update($table, array('sosire' => $e['sosire'], 'plecare' => $e['plecare'], 'clasa' => $class, 'activ' => 1, 'actualizat' => $now), array('id' => (int) $r->id), array('%s', '%s', '%s', '%d', '%s'), array('%d'));
+                if ($r->plecare !== $e['plecare'] || $r->clasa !== $class || 1 !== (int) $r->activ) {
+                    $wpdb->update($table, array('plecare' => $e['plecare'], 'clasa' => $class, 'activ' => 1, 'actualizat' => $now), array('id' => (int) $r->id), array('%s', '%s', '%d', '%s'), array('%d'));
                     $changed = true;
                 }
                 continue;
             }
             $twin = null;
-            foreach ($gone as $gk => $g) {
-                if ($g->sosire === $e['sosire'] && $g->plecare === $e['plecare'] && 1 === (int) $g->activ) {
-                    $twin = $g;
-                    unset($gone[$gk]);
-                    break;
+            $same_days = false;
+            if (1 === $uid_count[$e['uid']]) {
+                $same = array();
+                foreach ($gone as $gk => $g) {
+                    if ($g->uid === $e['uid']) {
+                        $same[$gk] = $g;
+                    }
+                }
+                if (1 === count($same)) {
+                    $twin = reset($same); // aceeași rezervare, cu alte zile
+                    unset($gone[key($same)]);
+                }
+            }
+            if (!$twin) {
+                foreach ($gone as $gk => $g) {
+                    if ($g->sosire === $e['sosire'] && $g->plecare === $e['plecare'] && 1 === (int) $g->activ) {
+                        $twin = $g; // același eveniment, cu UID nou
+                        $same_days = true;
+                        unset($gone[$gk]);
+                        break;
+                    }
                 }
             }
             if ($twin) {
-                $wpdb->update($table, array('cheie' => $key, 'uid' => $e['uid'], 'clasa' => $class, 'actualizat' => $now), array('id' => (int) $twin->id), array('%s', '%s', '%s', '%s'), array('%d'));
+                $wpdb->update($table, array('cheie' => $key, 'uid' => $e['uid'], 'sosire' => $e['sosire'], 'plecare' => $e['plecare'], 'clasa' => $class, 'activ' => 1, 'actualizat' => $now), array('id' => (int) $twin->id), array('%s', '%s', '%s', '%s', '%s', '%d', '%s'), array('%d'));
+                $changed = $changed || !$same_days || 1 !== (int) $twin->activ;
                 continue;
             }
             // „Nou” numai pentru ce poate fi o rezervare, încă neterminată, și numai după prima citire a calendarului.
@@ -525,36 +851,26 @@ final class GI_Ical {
                 'vazut' => $is_new ? null : $now,
             ), array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s'));
             $changed = true;
-            if ($is_new) {
-                $new_rows[] = array('sursa' => $channel, 'unitate' => $unit, 'sosire' => $e['sosire'], 'plecare' => $e['plecare'], 'clasa' => $class);
+            if ($is_new && $wpdb->insert_id) {
+                $new_ids[] = (int) $wpdb->insert_id;
             }
         }
         foreach ($gone as $g) {
-            if (1 === (int) $g->activ) {
+            if (1 === (int) $g->activ && $g->plecare > $today) {
                 $wpdb->update($table, array('activ' => 0, 'actualizat' => $now), array('id' => (int) $g->id), array('%d', '%s'), array('%d'));
                 $changed = true; // anulată pe Airbnb sau Booking: nu mai apare în panou
             }
         }
         $wpdb->suppress_errors($previous);
-        return array('noi' => $new_rows, 'schimbat' => $changed);
-    }
-
-    /** Rândurile cu plecarea mai veche de 90 de zile (și notele echipei de pe ele) se șterg. */
-    private static function purge() {
-        global $wpdb;
-        $table = GI_Rezervari_Panou::table_ical();
-        $limit = gmdate('Y-m-d', strtotime(wp_date('Y-m-d') . ' 12:00:00 UTC') - 90 * DAY_IN_SECONDS);
-        $previous = $wpdb->suppress_errors(true);
-        $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE plecare < %s", $limit)); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $wpdb->suppress_errors($previous);
+        return array('noi' => $new_ids, 'schimbat' => $changed, 'n' => count($current));
     }
 
     /* ---------- Emailuri ---------- */
 
-    /** Pot pleca emailuri? (setarea pornită și o adresă validă) */
+    /** Pot pleca emailuri? (setarea pornită, o adresă validă și site-ul principal: o copie de test nu trimite niciodată) */
     public static function emails_on() {
         $s = self::settings();
-        return !empty($s['emailuri']) && is_email(self::email_to());
+        return !empty($s['emailuri']) && is_email(self::email_to()) && self::is_primary();
     }
 
     /** Textul unei rezervări noi, fără date personale: „Rezervare nouă pe Airbnb: Bungalow 2, 12–14 iun”. */
@@ -574,7 +890,7 @@ final class GI_Ical {
         $body = implode("\n", $lines) . "\n\n"
             . 'Le vezi în Zona echipei → Rezervări: ' . GI_Zona::url('rezervari') . "\n\n"
             . 'Calendarele Airbnb și Booking nu au nume sau telefoane. Le poți scrie tu, în panou, la fiecare rezervare.' . "\n"
-            . 'Emailurile acestea se opresc din Zona echipei → Rezervări → Setări calendare.';
+            . 'Emailurile acestea se opresc din Zona echipei → Rezervări → Setări.';
         self::mail($subject, $body);
     }
 
@@ -589,9 +905,10 @@ final class GI_Ical {
     /* ---------- Starea, pentru afișare ---------- */
 
     /**
-     * Pentru fiecare canal: câte calendare sunt legate, cea mai veche citire reușită, dacă unele n-au fost încă încercate și calendarele care nu s-au putut citi.
+     * Pentru fiecare canal: câte calendare sunt legate, cea mai veche citire reușită, dacă unele n-au fost încă încercate și calendarele care
+     * nu s-au putut citi (cu ora la care se reîncearcă).
      *
-     * @return array<string,array{n:int,ok:int,niciodata:bool,erori:array<int,array{unitate:string,text:string,ok:int}>}>
+     * @return array<string,array{n:int,ok:int,niciodata:bool,erori:array<int,array{unitate:string,text:string,ok:int,pauza:int}>}>
      */
     public static function status() {
         $state = self::state();
@@ -602,7 +919,7 @@ final class GI_Ical {
         }
         foreach (self::feeds() as $f) {
             $id = self::feed_id($f['canal'], $f['unitate']);
-            $st = isset($state[$id]) ? $state[$id] : array();
+            $st = isset($state[$id]) ? array_merge(self::state_defaults(), (array) $state[$id]) : self::state_defaults();
             $c = &$out[$f['canal']];
             $c['n']++;
             $ok = !empty($st['ok']) ? (int) $st['ok'] : 0;
@@ -614,7 +931,7 @@ final class GI_Ical {
                 $c['ok'] = $ok;
             }
             if (!empty($st['eroare'])) {
-                $c['erori'][] = array('unitate' => $units[$f['unitate']]['eticheta'], 'text' => self::error_text($st['eroare']), 'ok' => $ok);
+                $c['erori'][] = array('unitate' => $units[$f['unitate']]['eticheta'], 'text' => self::error_text($st['eroare']), 'ok' => $ok, 'pauza' => (int) $st['pauza'] > time() ? (int) $st['pauza'] : 0);
             }
             unset($c);
         }

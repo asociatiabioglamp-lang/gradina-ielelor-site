@@ -2,7 +2,10 @@
 /**
  * NUMAI LOCAL, niciodată pe staging sau live.
  * Pentru test-1-12-0.js (Zona echipei → Rezervări):
- *  - permite calendare de test servite local (http://127.0.0.1:9411/…), pe care pluginul altfel le refuză (cere https și o adresă din internet);
+ *  - permite calendare de test servite local (http://127.0.0.1:9411/… = fișiere, http://127.0.0.1:9412/… = serverul din test, cu redirecționări,
+ *    ETag, 429, 500), pe care pluginul altfel le refuză (cere https, portul 443 și o adresă din internet);
+ *  - nume de servere inventate (*.gi-test.invalid), ca să se vadă ce face pluginul când DNS-ul nu răspunde sau duce într-o rețea internă:
+ *    dns.gi-test.invalid → niciun IP; metadata.gi-test.invalid → 169.254.169.254; privat.gi-test.invalid → 10.0.0.5; ula.gi-test.invalid → fd00::1;
  *  - /?gi_test=rz_reset            → golește tabelele rezervărilor, setările și starea calendarelor, istoricul rezervărilor, emailurile ținute minte
  *  - /?gi_test=rz_comanda&produs=Bungalow&sosire=aaaa-ll-zz&plecare=aaaa-ll-zz[&unitate=Bungalow 3][&cant=1][&stare=processing][&nume=&prenume=&tel=]
  *        → o comandă de probă cu câmpurile modulului de rezervări („Check in:”, „Check out:”, „Cantitate:”, „Vehicle ID:”)
@@ -15,9 +18,20 @@
  *  - /?gi_test=rz_emailuri         → emailurile încercate (destinatar, subiect, text) de la ultima întrebare; nu pleacă nimic
  *  - /?gi_test=rz_cron             → rulează citirea programată (ca WP-Cron) și spune programarea
  *  - /?gi_test=rz_dezactivare      → ce face pluginul la dezactivare (programarea trebuie să dispară), apoi o pune la loc
- *  - /?gi_test=rz_imbatraneste&sec=300 → face citirile calendarelor mai vechi cu atâtea secunde (pentru recitirea la deschidere)
+ *  - /?gi_test=rz_imbatraneste&sec=300[&pauza=1][&asteapta=S] → face citirile calendarelor mai vechi cu atâtea secunde (pentru recitirea la
+ *        deschidere); pauza=1 scoate pauzele de după erori; asteapta=S face zilele închise noi pe Booking (emailul ținut) mai vechi cu S secunde
  *  - /?gi_test=rz_tabele           → rândurile din tabelele rezervărilor (pentru verificări; numai local)
  *  - /?gi_test=rz_cauta&q=X        → unde apare textul X: opțiuni, istoric, tabele (linkurile calendarelor trebuie să fie numai în setări)
+ *  - /?gi_test=rz_stare            → starea citirilor (fără să citească nimic)
+ *  - /?gi_test=rz_fetch&url=U      → o singură citire (cât a durat, eroarea), pentru limita de timp
+ *  - /?gi_test=rz_zilnic           → rulează curățenia zilnică (datele clienților vechi) și recitirea completă a comenzilor de pe site
+ *  - /?gi_test=rz_index            → lista internă a rezervărilor de pe site (fără date personale) și coada comenzilor de recitit
+ *  - /?gi_test=rz_refresh&buget=S&manual=1 → o citire a calendarelor cu bugetul dat (secunde), ca a paginii sau a butonului
+ *  - /?gi_test=rz_ssrf             → verificările de adresă și IP ale pluginului, pe exemple fixe
+ *  - /?gi_test=rz_lacat            → lacătul citirii: de două ori la rând (a doua oară refuzat), apoi unul expirat (preluat)
+ *  - /?gi_test=rz_gazda&h=X        → site-ul principal salvat (ca o copie de test: altă adresă decât aceasta)
+ *  - /?gi_test=rz_privat&email=X&act=export|erase → exportul / ștergerea datelor personale, prin filtrele WordPress
+ *  - /?gi_test=rz_anulat_vechi&id=N&zile=Z → anularea rezervării la telefon N mutată cu Z zile în urmă (pentru curățenie)
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -28,15 +42,23 @@ if (!in_array($gi_test_host, array('127.0.0.1', 'localhost'), true)) {
     return;
 }
 
-// Calendarele de test: serverul local de fișiere de pe portul 9411.
+// Calendarele de test: serverul local de fișiere (9411) și serverul pornit de test (9412).
 add_filter('gi_ical_url_ok', function ($ok, $url) {
-    return $ok || 0 === strpos((string) $url, 'http://127.0.0.1:9411/');
+    return $ok || 0 === strpos((string) $url, 'http://127.0.0.1:9411/') || 0 === strpos((string) $url, 'http://127.0.0.1:9412/');
+}, 10, 2);
+add_filter('gi_ical_ip_ok', function ($ok, $ip, $host, $port) {
+    return $ok || ('127.0.0.1' === $ip && in_array((int) $port, array(9411, 9412), true));
+}, 10, 4);
+add_filter('gi_ical_resolve', function ($pre, $host) {
+    $fake = array('dns.gi-test.invalid' => array(), 'metadata.gi-test.invalid' => array('169.254.169.254'), 'privat.gi-test.invalid' => array('10.0.0.5'), 'ula.gi-test.invalid' => array('fd00::1'));
+    return isset($fake[$host]) ? $fake[$host] : $pre;
 }, 10, 2);
 add_filter('http_request_host_is_external', function ($external, $host) {
     return $external || '127.0.0.1' === $host;
 }, 10, 2);
 add_filter('http_allowed_safe_ports', function ($ports) {
     $ports[] = 9411;
+    $ports[] = 9412;
     return $ports;
 });
 
@@ -51,7 +73,8 @@ add_filter('pre_wp_mail', function ($null, $atts) {
 
 add_action('init', function () {
     $t = isset($_GET['gi_test']) ? sanitize_key(wp_unslash($_GET['gi_test'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-    $all = array('rz_reset', 'rz_comanda', 'rz_stare_comanda', 'rz_sterge_comenzi', 'rz_utilizator', 'rz_sterge_utilizatori', 'rz_nonce', 'rz_emailuri', 'rz_cron', 'rz_dezactivare', 'rz_imbatraneste', 'rz_tabele', 'rz_cauta');
+    $all = array('rz_reset', 'rz_comanda', 'rz_stare_comanda', 'rz_sterge_comenzi', 'rz_utilizator', 'rz_sterge_utilizatori', 'rz_nonce', 'rz_emailuri', 'rz_cron', 'rz_dezactivare', 'rz_imbatraneste', 'rz_tabele', 'rz_cauta',
+        'rz_zilnic', 'rz_stare', 'rz_fetch', 'rz_index', 'rz_refresh', 'rz_ssrf', 'rz_lacat', 'rz_gazda', 'rz_privat', 'rz_anulat_vechi');
     if ('' === $t || !in_array($t, $all, true) || !class_exists('GI_Rezervari_Panou')) {
         return;
     }
@@ -66,12 +89,13 @@ add_action('init', function () {
         GI_Rezervari_Panou::maybe_install();
         $wpdb->query("DELETE FROM {$tel}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query("DELETE FROM {$ical}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        foreach (array('gi_ical_setari', 'gi_ical_stare', 'gi_ical_activ', 'gi_rez_conflicte', 'gi_rez_site_index', 'gi_test_rz_emailuri') as $o) {
+        foreach (array('gi_ical_setari', 'gi_ical_stare', 'gi_ical_activ', 'gi_ical_gazda', 'gi_ical_manual', 'gi_ical_lacat', 'gi_ical_asteapta', 'gi_rez_conflicte', 'gi_rez_site_index', 'gi_rez_site_coada', 'gi_rez_site_ver', 'gi_rez_pastrare', 'gi_test_rz_emailuri') as $o) {
             delete_option($o);
         }
         delete_transient('gi_ical_lacat');
-        wp_clear_scheduled_hook('gi_rezervari_ical');
-        wp_clear_scheduled_hook('gi_rezervari_conflicte');
+        foreach (array('gi_rezervari_ical', 'gi_rezervari_conflicte', 'gi_rezervari_index') as $h) {
+            wp_clear_scheduled_hook($h);
+        }
         if (class_exists('GI_Istoric') && GI_Istoric::exists()) {
             $wpdb->query($wpdb->prepare('DELETE FROM ' . GI_Istoric::table() . ' WHERE actiune LIKE %s', 'rezervare\_%')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         }
@@ -91,12 +115,16 @@ add_action('init', function () {
         if ('' !== $q('unitate')) {
             $item->add_meta_data('Vehicle ID:', $q('unitate'));
         }
+        if ('' !== $q('meta')) {
+            $kv = explode('|', $q('meta'), 2); // „Eticheta|valoare”: un câmp în plus, ca să se vadă că nu e luat drept unitate
+            $item->add_meta_data($kv[0], isset($kv[1]) ? $kv[1] : '');
+        }
         $item->add_meta_data('Adulți:', $q('adulti', '2'));
         $order->add_item($item);
         $order->set_billing_first_name($q('nume', 'Ana'));
         $order->set_billing_last_name($q('prenume', 'Testescu'));
         $order->set_billing_phone($q('tel', '0700000000'));
-        $order->set_billing_email('client.test.' . wp_generate_password(6, false, false) . '@example.com');
+        $order->set_billing_email('' !== $q('email') ? sanitize_email($q('email')) : 'client.test.' . wp_generate_password(6, false, false) . '@example.com');
         $order->set_billing_country('RO');
         $order->set_payment_method_title('Card online');
         $order->set_total(500);
@@ -163,17 +191,21 @@ add_action('init', function () {
         $list = get_option('gi_test_rz_emailuri', array());
         update_option('gi_test_rz_emailuri', array(), false);
         echo wp_json_encode(array('emailuri' => is_array($list) ? $list : array()));
-    } elseif ('rz_cron' === $t) {
-        do_action(GI_Ical::CRON);
+    } elseif ('rz_cron' === $t || 'rz_stare' === $t) {
+        if ('rz_cron' === $t) {
+            do_action(GI_Ical::CRON);
+        }
         $s = wp_get_scheduled_event(GI_Ical::CRON);
-        echo wp_json_encode(array('programat' => $s ? $s->schedule : '', 'interval' => $s ? (int) $s->interval : 0, 'activ' => get_option(GI_Ical::ACTIVE), 'stare' => array_map(function ($x) {
-            return array('ok' => (int) $x['ok'], 'incercat' => (int) $x['incercat'], 'eroare' => (string) $x['eroare'], 'n' => (int) $x['n']);
+        echo wp_json_encode(array('programat' => $s ? $s->schedule : '', 'interval' => $s ? (int) $s->interval : 0, 'activ' => get_option(GI_Ical::ACTIVE), 'principal' => GI_Ical::is_primary(), 'zilnic' => (bool) wp_next_scheduled('gi_rezervari_zilnic'), 'stare' => array_map(function ($x) {
+            $x = (array) $x;
+            return array('ok' => (int) ($x['ok'] ?? 0), 'incercat' => (int) ($x['incercat'] ?? 0), 'eroare' => (string) ($x['eroare'] ?? ''), 'n' => (int) ($x['n'] ?? 0), 'h' => (string) ($x['h'] ?? ''), 'pauza' => (int) ($x['pauza'] ?? 0), 'esecuri' => (int) ($x['esecuri'] ?? 0), 'cod' => (int) ($x['cod'] ?? 0), 'etag' => (string) ($x['etag'] ?? ''));
         }, GI_Ical::state())));
     } elseif ('rz_dezactivare' === $t) {
-        $before = (bool) wp_next_scheduled(GI_Ical::CRON);
+        $before = (bool) wp_next_scheduled(GI_Ical::CRON) && (bool) wp_next_scheduled('gi_rezervari_zilnic');
         GI_Ical::deactivate();
-        $after = (bool) wp_next_scheduled(GI_Ical::CRON);
+        $after = (bool) wp_next_scheduled(GI_Ical::CRON) || (bool) wp_next_scheduled('gi_rezervari_zilnic');
         GI_Ical::ensure_cron();
+        GI_Rezervari_Panou::ensure_daily();
         echo wp_json_encode(array('inainte' => $before, 'dupa' => $after, 'repus' => (bool) wp_next_scheduled(GI_Ical::CRON)));
     } elseif ('rz_imbatraneste' === $t) {
         $sec = max(0, (int) $q('sec', '300'));
@@ -183,8 +215,19 @@ add_action('init', function () {
             if (!empty($x['ok'])) {
                 $state[$id]['ok'] = max(1, (int) $x['ok'] - $sec);
             }
+            if ('1' === $q('pauza')) {
+                $state[$id]['pauza'] = 0; // fără pauza de după erori
+            }
         }
         update_option(GI_Ical::STATE, $state, false);
+        delete_option(GI_Ical::MANUAL); // „Actualizează acum” se poate apăsa din nou
+        $wait = (int) $q('asteapta', '0');
+        $held = get_option(GI_Rezervari_Panou::HELD, array());
+        if ($wait && is_array($held) && $held) {
+            update_option(GI_Rezervari_Panou::HELD, array_map(function ($t) use ($wait) {
+                return (int) $t - $wait; // zilele închise noi pe Booking „au apărut” mai demult (emailul lor e ținut 15 minute)
+            }, $held), false);
+        }
         echo wp_json_encode(array('ok' => true));
     } elseif ('rz_tabele' === $t) {
         echo wp_json_encode(array(
@@ -198,6 +241,60 @@ add_action('init', function () {
         $hist = ('' === $needle || !class_exists('GI_Istoric')) ? 0 : (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . GI_Istoric::table() . ' WHERE detalii LIKE %s OR obiect LIKE %s', $like, $like)); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $rows = '' === $needle ? 0 : (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ical} WHERE uid LIKE %s OR nota LIKE %s", $like, $like)); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         echo wp_json_encode(array('optiuni' => $options, 'istoric' => $hist, 'ical' => $rows));
+    } elseif ('rz_fetch' === $t) {
+        $t0 = microtime(true);
+        $r = GI_Ical::fetch(isset($_GET['url']) ? esc_url_raw(wp_unslash($_GET['url'])) : ''); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        echo wp_json_encode(array('eroare' => $r['eroare'], 'cod' => $r['cod'], 'n' => count($r['evenimente']), 'secunde' => round(microtime(true) - $t0, 2)));
+    } elseif ('rz_zilnic' === $t) {
+        $n = GI_Rezervari_Panou::purge_personal();
+        $idx = GI_Rezervari_Panou::site_index_rebuild();
+        echo wp_json_encode(array('curatate' => $n, 'comenzi' => count($idx['comenzi'])));
+    } elseif ('rz_index' === $t) {
+        $idx = get_option(GI_Rezervari_Panou::SITE_INDEX);
+        echo wp_json_encode(array('exista' => is_array($idx), 'comenzi' => is_array($idx) ? $idx['comenzi'] : array(), 'coada' => get_option(GI_Rezervari_Panou::SITE_QUEUE, array()), 'programat' => (bool) wp_next_scheduled(GI_Rezervari_Panou::INDEX_EVENT)));
+    } elseif ('rz_refresh' === $t) {
+        $t0 = microtime(true);
+        $r = GI_Ical::refresh((int) $q('varsta', '0'), (float) $q('buget', '10'), '1' === $q('manual'));
+        $r['secunde'] = round(microtime(true) - $t0, 2);
+        echo wp_json_encode($r);
+    } elseif ('rz_ssrf' === $t) {
+        $ips = array();
+        foreach (array('8.8.8.8', '2a00:1450:4001::1', '127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '100.127.255.254', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fc12::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', '64:ff9b::a9fe:a9fe', 'nu-e-ip') as $ip) {
+            $ips[$ip] = GI_Ical::ip_public($ip);
+        }
+        $urls = array();
+        foreach (array('https://www.airbnb.com/calendar/ical/1.ics?s=x', 'https://admin.booking.com/hotel/hoteladmin/ical.html?t=x', 'http://www.airbnb.com/calendar/ical/1.ics', 'https://www.airbnb.com:8443/x.ics', 'https://user:p@www.airbnb.com/x.ics', 'ftp://www.airbnb.com/x.ics', 'https://www.airbnb.com/x y.ics', 'https://dns.gi-test.invalid/cal.ics', 'https:///x.ics', 'https://[fd00::1]/x.ics') as $u) {
+            remove_all_filters('gi_ical_url_ok');
+            $urls[$u] = GI_Ical::url_ok($u);
+        }
+        $fetch = array();
+        foreach (array('https://metadata.gi-test.invalid/latest/meta-data/', 'https://privat.gi-test.invalid/x.ics', 'https://ula.gi-test.invalid/x.ics', 'https://dns.gi-test.invalid/x.ics', 'https://169.254.169.254/latest/', 'https://[::1]/x.ics') as $u) {
+            $r = GI_Ical::fetch($u);
+            $fetch[$u] = $r['eroare'];
+        }
+        echo wp_json_encode(array('ip' => $ips, 'url' => $urls, 'fetch' => $fetch));
+    } elseif ('rz_lacat' === $t) {
+        GI_Ical::unlock();
+        $a = GI_Ical::lock();
+        $b = GI_Ical::lock();
+        GI_Ical::unlock();
+        $wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", GI_Ical::LOCK, (string) (time() - 10))); // un lacăt expirat
+        $c = GI_Ical::lock();
+        $d = GI_Ical::lock();
+        GI_Ical::unlock();
+        echo wp_json_encode(array('primul' => $a, 'al_doilea' => $b, 'expirat_preluat' => $c, 'dupa_preluare' => $d, 'ramas' => (bool) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = %s", GI_Ical::LOCK))));
+    } elseif ('rz_gazda' === $t) {
+        update_option(GI_Ical::HOST, $q('h'), false);
+        GI_Ical::ensure_cron();
+        echo wp_json_encode(array('principal' => GI_Ical::is_primary(), 'programat' => (bool) wp_next_scheduled(GI_Ical::CRON)));
+    } elseif ('rz_privat' === $t) {
+        $key = 'gradina-ielelor-rezervari';
+        $list = 'erase' === $q('act') ? apply_filters('wp_privacy_personal_data_erasers', array()) : apply_filters('wp_privacy_personal_data_exporters', array());
+        $r = isset($list[$key]) ? call_user_func($list[$key]['callback'], $q('email'), 1) : null;
+        echo wp_json_encode(array('inregistrat' => isset($list[$key]), 'raspuns' => $r));
+    } elseif ('rz_anulat_vechi' === $t) {
+        $wpdb->update($tel, array('anulat' => gmdate('Y-m-d H:i:s', time() - (int) $q('zile', '10') * DAY_IN_SECONDS)), array('id' => (int) $q('id')), array('%s'), array('%d'));
+        echo wp_json_encode(array('ok' => true));
     }
     exit;
 }, 20);

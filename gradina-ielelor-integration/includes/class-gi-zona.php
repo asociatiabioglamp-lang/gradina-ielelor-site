@@ -467,6 +467,9 @@ final class GI_Zona {
             self::flash(array('errors' => array('Fișierul (poza sau documentul) e prea mare (poza: maximum ' . self::photo_limit() . ') și nu s-a putut trimite, iar textul scris nu s-a păstrat. Alege un fișier mai mic și scrie din nou.')));
             self::go($sec, $id);
         }
+        if ('GET' === $method && 'rezervari' === $sec && isset($_GET['gi_rz_versiune']) && class_exists('GI_Rezervari_Panou')) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            GI_Rezervari_Panou::version_json(); // „s-a schimbat ceva?”: numai citire, fără cod de siguranță (nu schimbă nimic)
+        }
         if ('POST' === $method) {
             self::handle_post($sec, $id);
             if (!empty(self::$inline)) {

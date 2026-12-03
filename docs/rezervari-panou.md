@@ -9,9 +9,10 @@ Adresa: **gradina-ielelor.ro/zona-echipei/rezervari/** (sau dala **Rezervări** 
 
 Sus, pe fiecare ecran:
 - **În roșu, „Rezervare dublă”**: aceeași unitate e rezervată de două ori în aceleași nopți (de exemplu Bungalow 2 pe Airbnb și la telefon). Verifici și rezolvi cât mai repede.
-- **„Prea multe rezervări”**: rezervările de pe site nu spun mereu unitatea (Glamping 1, 2…). Dacă într-o noapte sunt mai multe rezervări decât unități (4 glampinguri, 4 bungalow-uri), apare aici.
-- **Butoanele**: „+ Rezervare la telefon” și „Actualizează acum” (recitește imediat calendarele Airbnb și Booking).
-- **Când s-au citit calendarele**: „Airbnb: citit acum 3 min · Booking: citit acum 3 min”. Dacă un calendar nu se poate citi, scrie clar care și când s-a citit ultima dată cu bine (de exemplu „Nu s-a putut citi calendarul Airbnb pentru Bungalow 2 (nu răspunde). Ultima citire reușită: 03.12.2026, 14:05”). Până se citește din nou, vezi zilele de la ultima citire.
+- **În roșu, „Prea multe rezervări”**: rezervările de pe site nu spun mereu unitatea (Glamping 1, 2…). Dacă într-o noapte sunt mai multe rezervări decât unități (4 glampinguri, 4 bungalow-uri), apare aici.
+- **În portocaliu, „Verifică: zile ocupate pe Booking peste o rezervare confirmată”**: pe Booking sunt închise zile care prind o rezervare sigură (de pe site, Airbnb sau telefon), dar și zile în plus față de ea. Pot fi doar zilele închise pentru rezervarea aceea (5starDesk le închide singur) sau o rezervare în plus pe Booking. Deschizi rândul și alegi ce este.
+- **Butoanele**: „+ Rezervare la telefon” și „Actualizează acum” (recitește calendarele Airbnb și Booking; cel mult o dată pe minut).
+- **Când s-au citit calendarele**: „Airbnb: citit acum 3 min · Booking: citit acum 3 min”. Dacă un calendar nu se poate citi, scrie clar care, când s-a citit ultima dată cu bine și când se reîncearcă (de exemplu „Nu s-a putut citi calendarul Airbnb pentru Bungalow 2 (nu răspunde). Ultima citire reușită: 03.12.2026, 14:05. Reîncerc la 14:20.”). Până se citește din nou, vezi zilele de la ultima citire.
 - **„Noi pe Airbnb și Booking”**: rezervările apărute de la ultima vizită. Rămân „Nou” până apasă cineva „Am văzut” sau deschide rezervarea.
 
 Patru ecrane:
@@ -26,23 +27,29 @@ Patru ecrane:
 Calendarele lor au **numai zilele**, fără nume și fără telefon.
 - **Airbnb**: „Reserved” = rezervare; „Not available” = zile blocate (de tine sau aduse din alt calendar). Zilele blocate nu apar în liste, doar în grilă (hașurat).
 - **Booking**: scrie la toate „CLOSED - Not available”, deci nu se știe dacă e o rezervare sau zile închise de tine. Apar ca **„ocupat (Booking): rezervare sau zile blocate?”**.
+- **Zilele închise pe Booking pentru o rezervare de pe alt canal** (5starDesk le închide singur): dacă toate nopțile lor sunt acoperite de rezervări sigure ale aceleiași unități (una sau mai multe, lipite), sunt doar „oglinda” acelor rezervări. Nu apar de două ori, nu sunt sosiri sau cazați în plus, nu sunt „Nou” și nu trimit email (dacă apar pe Booking înaintea rezervării Airbnb, sunt „Nou” până vine ea). Se văd doar în grilă, sub rezervarea adevărată. Dacă prind și zile în plus, apar sus, în portocaliu („Verifică”), tot fără să fie numărate ca sosiri.
 - La fiecare, apeși **„Scrie numele, telefonul, o notă”**: alegi ce este (rezervare / zile blocate de noi / nu știu) și scrii numele, telefonul, persoanele și o notă, din aplicația Airbnb, din extranetul Booking sau din 5starDesk. Le vede apoi toată echipa de la recepție.
 - Dacă o rezervare dispare din calendarul Airbnb sau Booking (anulată acolo), dispare și din panou.
+
+### Unitatea la rezervările de pe site
+Panoul trece o rezervare de pe site la o unitate (de exemplu Glamping 2) **numai dacă în comandă apare exact numele unității** („Glamping 2”, „bungalow 3”; literele mari, mici și diacriticele nu contează), o singură unitate și din aceeași categorie cu produsul. Altfel rezervarea apare „fără unitate” și se numără pe categorie (vezi „Prea multe rezervări”). Nu se ghicește din alte cifre ale comenzii (prețuri, cantități).
 
 ## Rezervare la telefon sau „din poartă”
 1. **+ Rezervare la telefon**.
 2. Alegi unitatea (sau „Camping, cort” / „Camping, rulotă”), sosirea, plecarea, numele, telefonul, câte persoane și plata: **Confirmată**, **Plătit avans**, **Plătit integral** sau **De încasat la sosire**. **Suma** o scrii și o vezi numai tu (administratorul). O notă, dacă e nevoie.
 3. **Adaugă rezervarea**. Dacă unitatea e deja ocupată în acele zile, primești un avertisment chiar atunci.
 4. **Important: rezervarea de aici nu închide zilele nicăieri.** Le închizi tu, ca până acum: în **5starDesk** (pentru Airbnb și Booking) și pe site, în modulul de rezervări (BRW). Panoul doar le arată pe toate la un loc și te anunță dacă se suprapun.
-5. **Modifici** sau **anulezi** din „Modifică”, la rezervare. Anularea cere confirmare. Ce s-a adăugat, modificat sau anulat rămâne în **Istoric** (unitatea și zilele; fără numele clientului, telefon sau sumă).
+5. **Modifici** sau **anulezi** din „Modifică”, la rezervare. Anularea cere confirmare.
+6. **Ștergi de tot** (numai tu, administratorul): jos, în pagina rezervării, **„Șterge de tot”** (cere confirmare). Rezervarea dispare cu totul, cu numele și telefonul. Folosești asta dacă un client cere să-i ștergi datele sau dacă ai adăugat-o din greșeală.
+7. Ce s-a adăugat, modificat, anulat sau șters rămâne în **Istoric** (unitatea și zilele; fără numele clientului, telefon sau sumă).
 
 ## Cine ce vede
 | Cont | Ce vede la Rezervări |
 |---|---|
-| **Administrator** (tu) | tot: liste, grilă, rezervări la telefon, **sume**, **setările calendarelor**, emailurile, istoricul rezervărilor |
-| **Manager de magazin** | tot, **fără sume** și fără setări; vede și istoricul rezervărilor |
-| **Recepție (Grădina)** | liste, grilă, rezervări la telefon, nume, telefoane, persoane, starea plății; **fără sume**, fără setări, fără istoric |
-| **Vânzări (Grădina)** | **numai grila Ocupare** (liber / ocupat), fără nume, telefoane sau note. Orice altă adresă din Rezervări îi arată tot grila, iar serverul refuză orice formular trimis de pe contul lui. |
+| **Administrator** (tu) | tot: liste, grilă, rezervări la telefon, **sume**, **setările** (calendare, emailuri, păstrarea datelor), „Șterge de tot”, istoricul rezervărilor |
+| **Manager de magazin** | tot, **fără sume**, fără setări și fără „Șterge de tot”; vede și istoricul rezervărilor |
+| **Recepție (Grădina)** | liste, grilă, rezervări la telefon, nume, telefoane, persoane, starea plății; **fără sume**, fără setări, fără „Șterge de tot”, fără istoric |
+| **Vânzări (Grădina)** | **numai grila Ocupare** (liber / ocupat), fără nume, telefoane sau note și **fără butoane**. Orice altă adresă din Rezervări îi arată tot grila. Pagina lui doar citește ce e deja în baza de date: nu cere calendarele de la Airbnb sau Booking, iar serverul refuză orice formular trimis de pe contul lui. |
 | Editor, clienți | nimic |
 
 ## Legarea calendarelor Airbnb și Booking (o singură dată, numai tu)
@@ -62,16 +69,24 @@ Numele butoanelor se mai schimbă la Airbnb; dacă nu le găsești, caută în a
 Atenție: **dacă proprietatea e legată la un channel manager** (cum e 5starDesk), Booking poate ascunde sincronizarea prin calendar. Atunci întrebi 5starDesk dacă îți dă un link de export pentru fiecare unitate (vezi întrebările de la final).
 
 ### Unde lipești linkurile
-1. Zona echipei → **Rezervări** → jos, **„Setări calendare (Airbnb, Booking) și emailuri”**.
+1. Zona echipei → **Rezervări** → jos, **„Setări: calendare (Airbnb, Booking), emailuri, păstrarea datelor”**.
 2. La **Airbnb**, în dreptul fiecărei unități, lipești linkul ei; la fel la **Booking**.
 3. **Salvează și citește calendarele**. Pagina îți spune imediat câte calendare a citit și dacă vreunul nu merge. La fiecare link vezi „citit acum … , N perioade ocupate”.
 4. Ca să schimbi un link, lipești altul peste (câmpul gol păstrează linkul salvat). Ca să-l scoți: bifezi **„Scoate linkul”** și salvezi.
 5. Dacă un link a ajuns unde nu trebuia: îl **resetezi** pe Airbnb sau Booking (se face un link nou) și îl lipești pe cel nou aici.
 
+Ce linkuri primește pagina: numai `https://`, fără port sau parolă în adresă. Dacă linkul e scris greșit, îți spune „Linkul … nu e bun” și nu-l salvează. Dacă e scris bine, dar serverul lui nu răspunde (o problemă de internet sau de DNS), linkul **se salvează** și vezi „nu răspunde”; se reîncearcă singur. Din motive de siguranță, site-ul nu citește adrese care duc în rețele interne (de exemplu 10.…, 192.168.…, 169.254.…), nici direct, nici prin redirecționare, și urmează cel mult 2 redirecționări.
+
 ## Cât de repede apare o rezervare nouă
-- Site-ul citește calendarele **la fiecare 5 minute**, plus **când deschizi panoul** (dacă au trecut peste 2 minute de la ultima citire; pagina se reîncarcă singură dacă e ceva nou) și când apeși **„Actualizează acum”**. Cât timp panoul e deschis, se uită din nou la 2–3 minute.
+- Site-ul citește calendarele **la fiecare 5 minute** (numai pe site-ul principal, vezi „Copia de test”), plus **când deschizi panoul**, dar numai calendarele citite mai demult de 5 minute (pagina se reîncarcă singură dacă e ceva nou), și când apeși **„Actualizează acum”** (cel mult o dată pe minut, pentru toată echipa). Cât timp panoul e deschis, întreabă baza de date la 2–3 minute dacă s-a schimbat ceva (asta nu cere nimic de la Airbnb sau Booking).
 - **Dar Airbnb și Booking nu-și actualizează linkul de export imediat**: o rezervare nouă apare în exportul lor după câteva minute, uneori mai târziu (ei decid, nu noi). Deci „imediat” înseamnă: **cât de repede își actualizează ei exportul, plus cel mult 5 minute** la noi.
 - Rezervări cu adevărat pe loc (anunțate de Airbnb/Booking în clipa în care se fac) există numai printr-un channel manager legat prin API, de exemplu 5starDesk, dacă oferă așa ceva pentru site-ul nostru.
+
+### Blând cu Airbnb și Booking
+Ca să nu ne blocheze pentru cereri prea dese:
+- La fiecare citire, site-ul întreabă întâi „s-a schimbat ceva de data trecută?”. Dacă nu, Airbnb sau Booking răspund scurt, fără să trimită calendarul din nou. O citire întreagă se face oricum la 6 ore.
+- Dacă un calendar dă eroare (Airbnb sau Booking spun „prea multe cereri”, au o problemă sau nu răspund), site-ul face **pauză** la calendarul acela: 5 minute, apoi 10, 20, 40, cel mult 60 de minute (sau cât cer ei). În panou vezi „Reîncerc la HH:MM”. Nici „Actualizează acum” nu-l cere în pauză. După o citire reușită, pauza dispare.
+- O citire durează cel mult ~6 secunde pe calendar, iar „Actualizează acum” cel mult ~10 secunde în total; ce nu încape se citește la următoarea rulare de 5 minute.
 
 ### Un pas pentru tine: citirea la 5 minute, sigur (cPanel)
 WordPress pornește sarcinile programate numai când cineva deschide site-ul. Noaptea, sau când site-ul are puțini vizitatori, citirea la 5 minute poate întârzia. Ca să meargă sigur, pui o sarcină în cPanel (o singură dată):
@@ -81,13 +96,35 @@ WordPress pornește sarcinile programate numai când cineva deschide site-ul. No
    `wget -q -O /dev/null "https://gradina-ielelor.ro/wp-cron.php?doing_wp_cron" >/dev/null 2>&1`
 4. **Add New Cron Job**.
 Nu schimbi nimic altceva (nici în `wp-config.php`). Dacă hostingul nu are `wget`, înlocuiești începutul cu `curl -s -o /dev/null`.
+Tot de aici (WP-Cron) se fac, o dată pe zi, curățenia datelor clienților (vezi mai jos) și lista completă a rezervărilor de pe site.
+
+## Copia de test (staging)
+La prima salvare a setărilor, site-ul ține minte **adresa site-ului principal** (de exemplu gradina-ielelor.ro). Calendarele se citesc singure și emailurile pleacă **numai** de pe acea adresă și numai dacă WordPress e marcat ca site de producție.
+- Pe o **copie de test** (alt nume, de exemplu staging, sau o copie a bazei de date) vezi sus **„Copie de test: calendarele nu se citesc automat”**. Nu pleacă emailuri, iar panoul nu cere calendarele singur. Tu (administratorul) le poți citi manual, cu „Actualizează acum”, tot fără emailuri.
+- Dacă muți site-ul pe altă adresă (sau ai făcut setările întâi pe staging), în Setări bifezi o dată **„Acesta (…) e acum site-ul principal”** și salvezi.
 
 ## Emailuri
 - Când apare o **rezervare nouă pe Airbnb sau Booking**: „[Grădina Ielelor] Rezervare nouă pe Airbnb: Bungalow 2, 12–14 iun”. La Booking, unde nu se știe dacă e rezervare: „Zile ocupate noi pe Booking (rezervare sau blocare): …”.
+- Zilele închise pe Booking doar pentru o rezervare de pe alt canal (oglinda ei) nu trimit email. Pentru că Booking își poate actualiza calendarul înaintea Airbnb, emailul pentru zilele închise noi pe Booking pleacă **după ~15 minute**, numai dacă nici atunci nu se dovedesc oglinda unei rezervări. În panou le vezi imediat („Nou”).
 - Când apare o **rezervare dublă** nouă: „[Grădina Ielelor] Atenție, rezervare dublă: Bungalow 2, 12–14 iun: Airbnb și Telefon”.
 - Emailurile nu au nume sau telefoane: numai unitatea și zilele.
-- Pleacă la **adresa de administrare a site-ului**, dacă nu scrii alta în Setări calendare. Le oprești debifând „Trimite un email…” în aceeași pagină.
+- Pleacă la **adresa de administrare a site-ului**, dacă nu scrii alta în Setări. Le oprești debifând „Trimite un email…” în aceeași pagină.
 - La prima citire a unui calendar nu pleacă nimic: rezervările care erau deja acolo nu sunt „noi”.
+- Pleacă numai de pe site-ul principal, niciodată de pe o copie de test.
+
+## Datele clienților (nume, telefoane, note)
+- **Se șterg singure**: la **90 de zile** după plecare (sau după anulare), numele, telefonul și nota se șterg, o dată pe zi, atât la rezervările la telefon, cât și la ce a scris echipa pe rezervările din Airbnb și Booking. Rămân unitatea, zilele, starea plății și suma (pentru socoteli). Termenul îl schimbi în Setări → **„Datele clienților”** (între 1 și 1095 de zile).
+- Zilele din calendarele Airbnb și Booking mai vechi de termenul acesta nu se mai păstrează deloc.
+- **„Șterge de tot”** (numai tu): rezervarea la telefon dispare cu totul, oricând.
+- **Când un client cere datele lui sau ștergerea lor** (GDPR): în administrarea WordPress, **Unelte → Exportă datele personale** sau **Unelte → Șterge datele personale**, cu adresa de email a clientului (ca până acum pentru comenzi). Panoul se alătură acestor unelte:
+  - site-ul caută **telefonul și numele** clientului în comenzile și contul lui de pe site (după adresa de email);
+  - **exportul** cuprinde rezervările la telefon și notele echipei cu **același telefon** sau **exact același nume**;
+  - **ștergerea** atinge numai rândurile cu **exact același telefon** (+40 744 … = 0744 …), ca să nu ștergem din greșeală datele altcuiva cu același nume. Numele, telefonul și nota se golesc, zilele rămân;
+  - dacă clientul n-a comandat niciodată pe site (de exemplu a sunat doar), site-ul nu-i știe telefonul și îți spune asta: atunci cauți rezervarea lui în panou și folosești „Șterge de tot” (sau golești numele și telefonul din „Modifică”).
+
+### Dacă ștergi pluginul
+- **Dezactivarea** pluginului (pasul R1 din `docs/lansare.md`), **instalarea unei versiuni mai vechi peste** (R3) sau **restaurarea unui backup** (R4) **nu șterg** rezervările la telefon și notele: rămân în baza de date și reapar când pornești din nou 1.12.0. Dezactivarea oprește doar citirea la 5 minute și curățenia zilnică.
+- **Ștergerea** pluginului din WordPress (Module → Șterge) șterge și tabelele rezervărilor (rezervările la telefon, zilele citite din calendare, notele echipei, cu numele și telefoanele), linkurile calendarelor și setările. Am ales așa ca să nu rămână date personale fără nicio curățenie după ce pluginul nu mai e. Dacă vrei să le păstrezi, înainte de ștergere notezi ce îți trebuie din panou.
 
 ## Ce nu face panoul (intenționat)
 - **Nu închide și nu deschide zile pe site** (modulul de rezervări BRW) și nici în 5starDesk. Nu creează comenzi în WooCommerce. Disponibilitatea de pe site rămâne cum e acum.
@@ -95,18 +132,21 @@ Nu schimbi nimic altceva (nici în `wp-config.php`). Dacă hostingul nu are `wge
 - Nu arată sumele decât administratorului.
 
 ## Întrebări deschise (pentru tine)
-1. **Unitatea exactă la rezervările de pe site.** Panoul o ia din comandă numai dacă modulul de rezervări o scrie acolo (de exemplu „Vehicle ID: Bungalow 3”). Altfel rezervarea apare „fără unitate” și se numără pe categorie. Ne trimiți o captură cu detaliile unei comenzi de Glamping de pe site (fără datele clientului)?
+1. **Unitatea exactă la rezervările de pe site.** Panoul o ia din comandă numai dacă în ea apare exact numele unității (de exemplu „Vehicle ID: Bungalow 3”). Altfel rezervarea apare „fără unitate” și se numără pe categorie. Ne trimiți o captură cu detaliile unei comenzi de Glamping de pe site (fără datele clientului)?
 2. **Booking și 5starDesk.** Booking îți arată „Sincronizează calendarele” la fiecare unitate, sau e ascuns pentru că proprietatea e legată la 5starDesk? Dacă e ascuns, ne dă 5starDesk câte un link de export pe unitate?
-3. **Importul de calendare din BRW** („Sync Order” și modulul „BRW iCal Fix”): creează comenzi în WooCommerce pentru rezervările de pe Airbnb sau Booking? Dacă da, ar apărea în panou de două ori (și ca „Site”); se rezolvă ușor, după o captură.
+3. **Importul de calendare din BRW** („Sync Order” și modulul „BRW iCal Fix”): creează comenzi în WooCommerce pentru rezervările de pe Airbnb sau Booking? Dacă da, ar apărea în panou de două ori (și ca „Site”); se rezolvă ușor (filtrul `gi_rezervari_comanda_inclusa`), după o captură. **De verificat pe staging, înainte de live.**
 4. **Campingul**: câte locuri de cort și câte de rulotă sunt (pentru o numărătoare pe nopți, ca la glamping)? Până atunci campingul apare numai în liste.
-5. **Cât păstrăm** rezervările la telefon și notele echipei (numele, telefoanele)? Acum: zilele din calendarele Airbnb/Booking și notele de pe ele se șterg singure la 90 de zile după plecare; rezervările la telefon rămân până le ștergi (sau stabilim un termen).
+5. **Cât păstrăm** numele și telefoanele clienților după plecare? Acum: **90 de zile** (se schimbă în Setări). E bine așa?
 6. **Istoricul rezervărilor**: acum îl vezi tu și managerul de magazin. E bine așa?
 
 ## Pentru cine întreține site-ul
-- Cod: `includes/class-gi-rezervari-panou.php` (ecranele, rezervările la telefon, rezervările duble), `includes/class-gi-ical.php` (citirea calendarelor, programarea la 5 minute, emailurile), `assets/js/rezervari.js` (recitirea din fundal).
-- Tabele: `{prefix}gi_rez_telefon` (rezervările la telefon) și `{prefix}gi_rez_ical` (zilele din calendare + ce scrie echipa). Rămân la dezinstalare, ca istoricul; opțiunile (inclusiv linkurile) se șterg.
-- Opțiuni: `gi_ical_setari` (linkurile, adresa, emailurile pornite; nu se încarcă automat), `gi_ical_stare`, `gi_ical_activ`, `gi_rez_conflicte`, `gi_rez_site_index` (lista internă a șederilor de pe site, fără date personale), `gi_rez_db`.
-- Programarea: evenimentul `gi_rezervari_ical`, la 5 minute (`gi_5min`), numai cât timp e legat cel puțin un calendar; se oprește la dezactivarea pluginului.
-- Drepturi: `gi_rezervari`, `gi_ocupare`, `gi_rezervari_istoric`, `gi_rezervari_sume` și `gi_rezervari_setari` (ultimele două numai administratorul).
-- Filtre: `gi_rezervari_unitati`, `gi_rezervari_categorie_comanda`, `gi_rezervari_unitate_comanda`, `gi_rezervari_comanda_inclusa`.
+- Cod: `includes/class-gi-rezervari-panou.php` (ecranele, rezervările la telefon, rezervările duble, „oglinzile” Booking, păstrarea datelor, exportul și ștergerea datelor personale), `includes/class-gi-ical.php` (citirea calendarelor: verificarea adreselor, ETag / If-Modified-Since, pauza după erori, lacătul, programarea la 5 minute, emailurile), `assets/js/rezervari.js` (întrebarea „s-a schimbat ceva?” și recitirea la deschidere).
+- Tabele: `{prefix}gi_rez_telefon` (rezervările la telefon) și `{prefix}gi_rez_ical` (zilele din calendare + ce scrie echipa). **Se șterg la ștergerea pluginului** (`uninstall.php`), împreună cu opțiunile; dezactivarea și înlocuirea cu altă versiune nu le ating.
+- Opțiuni: `gi_ical_setari` (linkurile, adresa, emailurile pornite; nu se încarcă automat), `gi_ical_stare` (pe calendar: ultima citire, ETag, pauza), `gi_ical_activ`, `gi_ical_gazda` (adresa site-ului principal), `gi_ical_manual` (ultima „Actualizează acum”), `gi_ical_lacat` (lacătul citirii, rând în `wp_options`, cu expirare la 90 s), `gi_ical_asteapta` (zilele închise noi pe Booking al căror email așteaptă 15 minute), `gi_rez_conflicte`, `gi_rez_site_index` (lista internă a șederilor de pe site, fără date personale), `gi_rez_site_coada` (numerele comenzilor schimbate, de recitit la afișare), `gi_rez_site_ver`, `gi_rez_pastrare` (zilele de păstrare), `gi_rez_db`.
+- Programări WP-Cron: `gi_rezervari_ical` la 5 minute (`gi_5min`; numai cât timp e legat cel puțin un calendar și numai pe site-ul principal), `gi_rezervari_zilnic` (curățenia datelor personale + lista completă a comenzilor de pe site), `gi_rezervari_index` (prima listă a comenzilor, o dată), `gi_rezervari_conflicte` (după schimbarea unei comenzi). Toate se opresc la dezactivare. Lista completă a comenzilor nu se face niciodată în timpul unei pagini.
+- Site principal: `GI_Ical::is_primary()` = adresa salvată (`gi_ical_gazda`) e adresa curentă și `wp_get_environment_type()` e `production`; filtrul `gi_ical_site_principal`.
+- Siguranța citirii: numai `https` pe portul 443, fără utilizator/parolă; IP-ul găsit la citire trebuie să fie public (fără 0/8, 10/8, 100.64/10, 127/8, 169.254/16, 172.16/12, 192.168/16, rețelele de documentare, multicast; IPv6 `::1`, `fc00::/7`, `fe80::/10`, `ff00::/8`, IPv4 ascuns în IPv6); conexiunea se fixează pe acel IP (cURL); cel mult 2 redirecționări, fiecare verificată la fel; 6 s pe cerere, 3 MB.
+- Drepturi: `gi_rezervari`, `gi_ocupare`, `gi_rezervari_istoric`, `gi_rezervari_sume` și `gi_rezervari_setari` (ultimele două numai administratorul; „Șterge de tot” cere `gi_rezervari_setari`).
+- Filtre: `gi_rezervari_unitati`, `gi_rezervari_categorie_comanda`, `gi_rezervari_unitate_comanda`, `gi_rezervari_comanda_inclusa`, `gi_ical_site_principal`; numai pentru testul local: `gi_ical_url_ok`, `gi_ical_ip_ok`, `gi_ical_resolve`.
+- Datele personale: exportatorul și ștergătorul WordPress `gradina-ielelor-rezervari` (`wp_privacy_personal_data_exporters` / `_erasers`).
 - Test local: `tools/local-wp/test-1-12-0.js` (vezi `tools/local-wp/README.md`).

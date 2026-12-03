@@ -1,14 +1,17 @@
-/* Zona echipei → Rezervări: calendarele Airbnb și Booking se recitesc din fundal.
-   - la deschiderea paginii, dacă sunt citite mai demult de 2 minute (serverul decide ce recitește);
-   - apoi la fiecare 2 minute și jumătate, cât timp pagina e deschisă și vizibilă.
-   Dacă a apărut ceva nou, pagina se reîncarcă singură (numai dacă nu scrie nimeni într-un câmp). Fără biblioteci, fără alt serviciu. */
+/* Zona echipei → Rezervări: pagina se ține la zi singură, fără alt serviciu și fără biblioteci.
+   - din 2 minute și jumătate în 2 minute și jumătate (și când revii la pagină), întreabă serverul „s-a schimbat ceva?”: numai citire
+     din baza de date (rezervările la telefon, calendarele deja citite, comenzile de pe site); nu cere nimic de la Airbnb sau Booking;
+   - la deschidere, numai pentru cine vede rezervările întregi și numai pe site-ul principal: o singură cerere care recitește calendarele
+     citite mai demult de 5 minute (serverul decide ce și cât, cel mult ~10 secunde);
+   - dacă s-a schimbat ceva, pagina se reîncarcă singură (numai dacă nu scrie nimeni într-un câmp și cel mult o dată pe minut). */
 (function () {
   'use strict';
-  var box = document.querySelector('[data-gi-rz-improspatare]');
-  if (!box || !window.fetch || !window.FormData) {
+  var box = document.querySelector('[data-gi-rz-live]');
+  if (!box || !window.fetch) {
     return;
   }
   var url = box.getAttribute('data-url');
+  var version = box.getAttribute('data-versiune');
   var nonce = box.getAttribute('data-nonce');
   var msg = box.querySelector('[data-gi-rz-msg]');
   var busy = false;
@@ -34,21 +37,46 @@
     }
   }
 
-  function reload() {
-    try {
-      window.sessionStorage.setItem(KEY, String(Date.now()));
-    } catch (e) { /* fără sessionStorage: se reîncarcă oricum */ }
-    window.location.reload();
+  function news() {
+    if (!typing() && !recentlyReloaded()) {
+      say('Sunt noutăți, reîncarc pagina…');
+      try {
+        window.sessionStorage.setItem(KEY, String(Date.now()));
+      } catch (e) { /* fără sessionStorage: se reîncarcă oricum */ }
+      window.location.reload();
+      return;
+    }
+    say('Sunt noutăți: reîncarcă pagina ca să le vezi.');
   }
 
-  function refresh(visible) {
+  function changed(r) {
+    return !!(r && r.ok && r.versiune && r.versiune !== version);
+  }
+
+  // Numai citire: „s-a schimbat ceva?”
+  function poll() {
     if (busy || document.hidden) {
       return;
     }
     busy = true;
-    if (visible) {
-      say('Citesc calendarele Airbnb și Booking…');
+    window.fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'gi_rz_versiune=1', { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        busy = false;
+        if (changed(r)) {
+          news();
+        }
+      })
+      .catch(function () { busy = false; });
+  }
+
+  // La deschidere: o singură recitire a calendarelor vechi (numai cine are codul de siguranță în pagină).
+  function refreshOnce() {
+    if (!nonce || box.getAttribute('data-vechi') !== '1' || !window.FormData) {
+      return;
     }
+    busy = true;
+    say('Citesc calendarele Airbnb și Booking…');
     var data = new FormData();
     data.append('gi_actiune', 'improspateaza');
     data.append('_gi_nonce', nonce);
@@ -57,30 +85,23 @@
       .then(function (r) { return r.json(); })
       .then(function (r) {
         busy = false;
-        if (r && r.ok && r.schimbat && !typing() && !recentlyReloaded()) {
-          say('Sunt noutăți, reîncarc pagina…');
-          reload();
+        if (changed(r)) {
+          news();
           return;
         }
-        if (r && r.ok && r.schimbat) {
-          say('Sunt noutăți: reîncarcă pagina ca să le vezi.');
-          return;
-        }
-        say(visible ? (r && r.erori ? 'Unele calendare nu s-au putut citi.' : 'La zi.') : '');
+        say(r && r.erori ? 'Unele calendare nu s-au putut citi.' : 'La zi.');
       })
       .catch(function () {
         busy = false;
-        say(visible ? 'Nu s-au putut citi acum; încearcă „Actualizează acum”.' : '');
+        say('Nu s-au putut citi acum; încearcă „Actualizează acum”.');
       });
   }
 
-  if (box.getAttribute('data-vechi') === '1') {
-    refresh(true);
-  }
-  window.setInterval(function () { refresh(false); }, 150000);
+  refreshOnce();
+  window.setInterval(poll, 150000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
-      refresh(false);
+      poll();
     }
   });
 }());
