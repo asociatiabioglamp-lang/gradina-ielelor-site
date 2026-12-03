@@ -104,7 +104,7 @@ final class GI_Zona {
         if (get_option('gi_zona_roluri') === GI_VERSION && self::roles_complete()) {
             return;
         }
-        $sales = array('read' => true, 'gi_zona' => true, 'gi_vouchere' => true);
+        $sales = array('read' => true, 'gi_zona' => true, 'gi_vouchere' => true, 'gi_ocupare' => true); // ocuparea pe zile, fără nume și telefoane
         if (!get_role(self::ROLE)) {
             add_role(self::ROLE, 'Vânzări (Grădina)', $sales);
         } else {
@@ -112,7 +112,7 @@ final class GI_Zona {
                 get_role(self::ROLE)->add_cap($cap, $grant);
             }
         }
-        $reception = array('read' => true, 'gi_zona' => true, 'gi_receptie' => true);
+        $reception = array('read' => true, 'gi_zona' => true, 'gi_receptie' => true, 'gi_rezervari' => true, 'gi_ocupare' => true);
         if (!get_role(self::ROLE_RECEPTIE)) {
             add_role(self::ROLE_RECEPTIE, 'Recepție (Grădina)', $reception);
         } else {
@@ -121,8 +121,8 @@ final class GI_Zona {
             }
         }
         $grants = array(
-            'administrator' => array('gi_zona', 'gi_vouchere', 'gi_vouchere_toate', 'gi_copaci', 'gi_echipa', 'gi_receptie', 'gi_fise_vezi'),
-            'shop_manager' => array('gi_zona', 'gi_vouchere', 'gi_vouchere_toate', 'gi_copaci', 'gi_receptie'), // registrul fișelor (gi_fise_vezi) numai administratorul: „îl vede numai managementul”
+            'administrator' => array('gi_zona', 'gi_vouchere', 'gi_vouchere_toate', 'gi_copaci', 'gi_echipa', 'gi_receptie', 'gi_fise_vezi', 'gi_rezervari', 'gi_ocupare', 'gi_rezervari_istoric', 'gi_rezervari_sume', 'gi_rezervari_setari'),
+            'shop_manager' => array('gi_zona', 'gi_vouchere', 'gi_vouchere_toate', 'gi_copaci', 'gi_receptie', 'gi_rezervari', 'gi_ocupare', 'gi_rezervari_istoric'), // registrul fișelor (gi_fise_vezi) numai administratorul: „îl vede numai managementul”
             'editor' => array('gi_zona', 'gi_copaci'),
         );
         foreach ($grants as $role => $caps) {
@@ -133,12 +133,19 @@ final class GI_Zona {
                 }
             }
         }
-        // Registrul fișelor (gi_fise_vezi) îl are numai administratorul: se retrage de la orice alt rol care l-ar fi primit de la o versiune mai veche.
+        // Registrul fișelor (gi_fise_vezi), sumele rezervărilor și linkurile calendarelor le are numai administratorul: se retrag de la orice alt rol.
         foreach (array('shop_manager', 'editor', self::ROLE, self::ROLE_RECEPTIE) as $other) {
             $r = get_role($other);
-            if ($r && $r->has_cap('gi_fise_vezi')) {
-                $r->remove_cap('gi_fise_vezi');
+            foreach (self::admin_only_caps() as $cap) {
+                if ($r && $r->has_cap($cap)) {
+                    $r->remove_cap($cap);
+                }
             }
+        }
+        // Vânzări vede numai ocuparea (fără nume și telefoane), nu și lista rezervărilor.
+        $r = get_role(self::ROLE);
+        if ($r && $r->has_cap('gi_rezervari')) {
+            $r->remove_cap('gi_rezervari');
         }
         update_option('gi_zona_roluri', GI_VERSION, true);
     }
@@ -150,24 +157,36 @@ final class GI_Zona {
     private static function roles_complete() {
         $sales = get_role(self::ROLE);
         $reception = get_role(self::ROLE_RECEPTIE);
-        if (!$sales || !$sales->has_cap('gi_zona') || !$reception || !$reception->has_cap('gi_receptie')) {
+        if (!$sales || !$sales->has_cap('gi_zona') || !$sales->has_cap('gi_ocupare') || $sales->has_cap('gi_rezervari') || !$reception || !$reception->has_cap('gi_receptie') || !$reception->has_cap('gi_rezervari')) {
             return false;
         }
         foreach (array('administrator', 'shop_manager', 'editor') as $name) {
             $r = get_role($name);
-            if ($r && (!$r->has_cap('gi_zona') || ('editor' !== $name && !$r->has_cap('gi_receptie')))) {
+            if ($r && (!$r->has_cap('gi_zona') || ('editor' !== $name && (!$r->has_cap('gi_receptie') || !$r->has_cap('gi_rezervari'))))) {
                 return false;
             }
-            if ($r && 'administrator' !== $name && $r->has_cap('gi_fise_vezi')) {
-                return false; // dreptul acesta rămâne numai administratorului
+            if ($r && 'administrator' === $name && !$r->has_cap('gi_rezervari_setari')) {
+                return false;
+            }
+            foreach (self::admin_only_caps() as $cap) {
+                if ($r && 'administrator' !== $name && $r->has_cap($cap)) {
+                    return false; // drepturile acestea rămân numai administratorului
+                }
             }
         }
         foreach (array($sales, $reception) as $team_role) {
-            if ($team_role->has_cap('gi_fise_vezi')) {
-                return false; // nici rolurile de echipă nu-l au
+            foreach (self::admin_only_caps() as $cap) {
+                if ($team_role->has_cap($cap)) {
+                    return false; // nici rolurile de echipă nu le au
+                }
             }
         }
         return true;
+    }
+
+    /** Drepturile numai ale administratorului: registrul fișelor, sumele rezervărilor, linkurile calendarelor Airbnb și Booking. */
+    public static function admin_only_caps() {
+        return array('gi_fise_vezi', 'gi_rezervari_sume', 'gi_rezervari_setari');
     }
 
     /**
@@ -372,6 +391,9 @@ final class GI_Zona {
             wp_enqueue_script('gi-mrz', gi_asset_url('js/mrz.js'), array(), GI_VERSION, true);
             wp_enqueue_script('gi-fisa', gi_asset_url('js/fisa.js'), array('gi-mrz'), GI_VERSION, true);
         }
+        if ('rezervari' === self::$ctx['sec'] && is_user_logged_in() && (current_user_can('gi_rezervari') || current_user_can('gi_ocupare'))) {
+            wp_enqueue_script('gi-rezervari', gi_asset_url('js/rezervari.js'), array(), GI_VERSION, true);
+        }
         if (is_user_logged_in() && current_user_can('gi_zona')) {
             wp_enqueue_script('gi-qrcode', gi_asset_url('js/vendor/qrcode.js'), array(), GI_VERSION, true);
             wp_enqueue_script('gi-admin-qr', gi_asset_url('js/admin-qr.js'), array('gi-qrcode'), GI_VERSION, true);
@@ -432,7 +454,7 @@ final class GI_Zona {
         header('X-LiteSpeed-Cache-Control: no-cache');
         $sec = sanitize_key((string) get_query_var(self::VAR));
         $id = sanitize_title((string) get_query_var(self::ID_VAR));
-        if (!in_array($sec, array('acasa', 'vouchere', 'copaci', 'harta', 'echipa', 'istoric', 'receptie', 'fisa', 'registru', 'tipar'), true)) {
+        if (!in_array($sec, array('acasa', 'vouchere', 'copaci', 'harta', 'echipa', 'istoric', 'receptie', 'fisa', 'registru', 'tipar', 'rezervari'), true)) {
             self::go();
         }
         self::$ctx = array('sec' => $sec, 'id' => $id);
@@ -470,6 +492,8 @@ final class GI_Zona {
             self::post_team($action);
         } elseif (in_array($sec, array('fisa', 'registru'), true) && class_exists('GI_Fise')) {
             GI_Fise::handle_post($sec, $id, $action);
+        } elseif ('rezervari' === $sec && class_exists('GI_Rezervari_Panou')) {
+            GI_Rezervari_Panou::handle_post($id, $action);
         }
         if (!empty(self::$inline)) {
             return; // parola nouă se arată chiar în acest răspuns, nu după o redirecționare
@@ -862,7 +886,7 @@ final class GI_Zona {
     }
 
     private static function title_for($sec) {
-        $titles = array('acasa' => 'Zona echipei', 'vouchere' => 'Vouchere', 'copaci' => 'Copaci și locuri', 'harta' => 'Harta Grădinii', 'echipa' => 'Echipă', 'istoric' => 'Istoric', 'receptie' => 'Recepție', 'fisa' => 'Fișa de cazare', 'registru' => 'Registrul fișelor', 'tipar' => 'Printare');
+        $titles = array('acasa' => 'Zona echipei', 'vouchere' => 'Vouchere', 'copaci' => 'Copaci și locuri', 'harta' => 'Harta Grădinii', 'echipa' => 'Echipă', 'istoric' => 'Istoric', 'receptie' => 'Recepție', 'fisa' => 'Fișa de cazare', 'registru' => 'Registrul fișelor', 'tipar' => 'Printare', 'rezervari' => 'Rezervări');
         return isset($titles[$sec]) ? $titles[$sec] : 'Zona echipei';
     }
 
@@ -900,6 +924,8 @@ final class GI_Zona {
             self::view_reception();
         } elseif (('fisa' === $sec || 'registru' === $sec) && class_exists('GI_Fise')) {
             GI_Fise::view($sec, self::$ctx['id']);
+        } elseif ('rezervari' === $sec && class_exists('GI_Rezervari_Panou')) {
+            GI_Rezervari_Panou::view(self::$ctx['id']);
         } else {
             self::view_home();
         }
@@ -926,7 +952,7 @@ final class GI_Zona {
             <p>Pentru echipa Grădinii. Intri cu utilizatorul și parola primite de la proprietară.</p>
             <?php if ('1' === $err) : ?><div class="gi-zona-notice gi-zona-err" role="alert">Datele de autentificare nu sunt corecte. Încearcă din nou.</div><?php endif; ?>
             <form method="post" action="<?php echo esc_url(wp_login_url()); ?>" class="gi-zona-form">
-                <input type="hidden" name="redirect_to" value="<?php echo esc_url(in_array(self::$ctx['sec'], array('vouchere', 'copaci', 'echipa', 'receptie'), true) ? self::url(self::$ctx['sec'], self::$ctx['id']) : self::url()); ?>">
+                <input type="hidden" name="redirect_to" value="<?php echo esc_url(in_array(self::$ctx['sec'], array('vouchere', 'copaci', 'echipa', 'receptie', 'rezervari'), true) ? self::url(self::$ctx['sec'], self::$ctx['id']) : self::url()); ?>">
                 <label for="gi-zona-user">Utilizator sau email</label>
                 <input type="text" id="gi-zona-user" name="log" autocomplete="username" autocapitalize="none" required>
                 <label for="gi-zona-pass">Parola</label>
@@ -944,6 +970,11 @@ final class GI_Zona {
         ?>
         <p class="gi-zona-hello">Bună, <strong><?php echo esc_html($user->display_name); ?></strong>.</p>
         <div class="gi-zona-grid">
+            <?php if (current_user_can('gi_rezervari') && class_exists('GI_Rezervari_Panou')) : ?>
+                <a class="gi-zona-tile" href="<?php echo esc_url(self::url('rezervari')); ?>"><strong>Rezervări</strong><span>Sosiri și plecări azi, cine e în Grădină, ocuparea pe zile: site, Airbnb, Booking, telefon.</span></a>
+            <?php elseif (current_user_can('gi_ocupare') && class_exists('GI_Rezervari_Panou')) : ?>
+                <a class="gi-zona-tile" href="<?php echo esc_url(add_query_arg('vedere', 'ocupare', self::url('rezervari'))); ?>"><strong>Ocupare</strong><span>Ce unități sunt libere și ce sunt ocupate, pe zile.</span></a>
+            <?php endif; ?>
             <?php if (current_user_can('gi_vouchere') && class_exists('WooCommerce')) : ?>
                 <a class="gi-zona-tile" href="<?php echo esc_url(self::url('vouchere')); ?>"><strong>Vouchere</strong><span>Generezi coduri de reducere, valabile 18 luni, cu cod QR de printat.</span></a>
             <?php endif; ?>
@@ -960,7 +991,7 @@ final class GI_Zona {
                 <a class="gi-zona-tile" href="<?php echo esc_url(self::url('registru')); ?>"><strong>Registrul fișelor</strong><span>Fișele de cazare înscrise: căutare, descărcare, ștergere. Îl vede numai administratorul.</span></a>
             <?php endif; ?>
             <?php if (self::history_prefixes()) : ?>
-                <a class="gi-zona-tile" href="<?php echo esc_url(self::url('istoric')); ?>"><strong>Istoric</strong><span>Cine a creat sau a șters ce, și când: vouchere, locuri, conturi.</span></a>
+                <a class="gi-zona-tile" href="<?php echo esc_url(self::url('istoric')); ?>"><strong>Istoric</strong><span>Cine a creat sau a șters ce, și când: vouchere, locuri, conturi, rezervări.</span></a>
             <?php endif; ?>
         </div>
         <p class="gi-zona-foot">
@@ -1188,6 +1219,9 @@ final class GI_Zona {
             $p[] = 'receptie_';
             $p[] = 'fisa_';
         }
+        if (current_user_can('gi_rezervari_istoric')) {
+            $p[] = 'rezervare_';
+        }
         return $p;
     }
 
@@ -1202,7 +1236,7 @@ final class GI_Zona {
             echo '<div class="gi-zona-card"><p><strong>Tabelul istoricului lipsește</strong>, deci nu s-a putut păstra nimic. Spune-i lui Claude (probabil contul de bază de date nu are drept să creeze tabele).</p></div>';
             return;
         }
-        $kinds = array('' => 'Tot', 'voucher_' => 'Vouchere', 'loc_' => 'Locuri', 'cont_' => 'Conturi', 'receptie_' => 'Recepție', 'fisa_' => 'Fișe');
+        $kinds = array('' => 'Tot', 'voucher_' => 'Vouchere', 'loc_' => 'Locuri', 'cont_' => 'Conturi', 'receptie_' => 'Recepție', 'fisa_' => 'Fișe', 'rezervare_' => 'Rezervări');
         $kind = isset($_GET['tip']) ? sanitize_text_field(wp_unslash($_GET['tip'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $kind = in_array($kind, $allowed, true) ? $kind : '';
         $page = isset($_GET['pagina']) ? max(1, absint(wp_unslash($_GET['pagina']))) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1391,7 +1425,7 @@ final class GI_Zona {
         ?>
         <div class="gi-zona-card">
             <h2>Colegii de la vânzări și de la recepție</h2>
-            <p>Cu rolul „Vânzări (Grădina)”: văd numai Zona echipei, generează vouchere (în limitele de mai jos) și le văd numai pe ale lor. Cu rolul „Recepție (Grădina)”: văd numai Recepția (caută rezervările după codul QR). Niciunul nu intră în administrarea WordPress.</p>
+            <p>Cu rolul „Vânzări (Grădina)”: văd numai Zona echipei, generează vouchere (în limitele de mai jos) și le văd numai pe ale lor; la rezervări văd numai grila Ocupare (liber sau ocupat, fără numele și telefoanele clienților). Cu rolul „Recepție (Grădina)”: văd Recepția (caută rezervările după codul QR) și Rezervările (sosiri, plecări, cine e în Grădină, rezervările la telefon), fără sume. Niciunul nu intră în administrarea WordPress.</p>
             <?php if (!$team) : ?>
                 <p>Nu ai încă niciun cont de vânzări sau de recepție.</p>
             <?php else : ?>
@@ -1431,8 +1465,8 @@ final class GI_Zona {
                 <input type="email" id="gi-t-email" name="email" required>
                 <fieldset>
                     <legend>Rolul</legend>
-                    <label class="gi-zona-radio"><input type="radio" name="rol" value="vanzari" checked> Vânzări: generează vouchere, cu limite, numai pe ale lui</label>
-                    <label class="gi-zona-radio"><input type="radio" name="rol" value="receptie"> Recepție: scanează codurile QR ale rezervărilor și vede rezervarea</label>
+                    <label class="gi-zona-radio"><input type="radio" name="rol" value="vanzari" checked> Vânzări: generează vouchere, cu limite, numai pe ale lui; vede ocuparea pe zile</label>
+                    <label class="gi-zona-radio"><input type="radio" name="rol" value="receptie"> Recepție: scanează codurile QR, vede rezervările (fără sume) și adaugă rezervări la telefon</label>
                 </fieldset>
                 <label for="gi-t-login">Utilizatorul <span class="gi-zona-mic">(cu el intră în Zonă; lasă gol și se face din email)</span></label>
                 <input type="text" id="gi-t-login" name="login" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false">

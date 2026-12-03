@@ -185,6 +185,24 @@ final class GI_Istoric {
             case 'cont_limite':
                 $out['text'] = 'A schimbat limitele pentru vânzări: ' . $nice($v('procent')) . '% / ' . $nice($v('suma')) . ' lei / ' . (int) $v('numar') . ' coduri.';
                 break;
+            // Rezervările (fără numele sau telefonul clientului și fără sume)
+            case 'rezervare_creata':
+                $out['text'] = 'A adăugat rezervarea la telefon ' . $row->obiect . ': ' . $v('unitate') . ', ' . $v('interval') . ' (' . $v('stare') . ').';
+                break;
+            case 'rezervare_modificata':
+                $out['text'] = 'A modificat rezervarea la telefon ' . $row->obiect . ': ' . $v('unitate') . ', ' . $v('interval') . ' (' . $v('stare') . ').';
+                break;
+            case 'rezervare_anulata':
+                $out['text'] = 'A anulat rezervarea la telefon ' . $row->obiect . ': ' . $v('unitate') . ', ' . $v('interval') . '.';
+                break;
+            case 'rezervare_nota':
+                $kind = 'rezervare' === $v('tip') ? ', marcată „rezervare”' : ('blocare' === $v('tip') ? ', marcată „zile blocate”' : '');
+                $out['text'] = 'A completat rezervarea de pe ' . $row->obiect . ': ' . $v('unitate') . ', ' . $v('interval') . $kind . '.';
+                break;
+            case 'rezervare_setari':
+                $changed = isset($d['schimbari']) && is_array($d['schimbari']) ? implode('; ', array_map('strval', $d['schimbari'])) : '';
+                $out['text'] = 'A schimbat setările calendarelor Airbnb și Booking' . ('' !== $changed ? ' (' . $changed . ')' : '') . '.';
+                break;
         }
         return $out;
     }

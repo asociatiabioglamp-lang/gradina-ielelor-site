@@ -4,7 +4,7 @@
 Adresa: **gradina-ielelor.ro/zona-echipei/**. În subsolul fiecărei pagini a site-ului e o căsuță **„Administrare”** care duce acolo.
 Pagina nu apare în Google și nu se păstrează în memoria browserului sau a serverului.
 
-Ce e acum în Zonă: **Vouchere**, **Copaci și locuri** (cu cod QR), **Recepție** (rezervări cu cod QR și fișa de cazare), **Registrul fișelor** (numai pentru tine), **Echipă** și **Istoric**.
+Ce e acum în Zonă: **Rezervări** (de la 1.12.0: site, Airbnb, Booking și telefon, într-un singur loc; ghidul: `docs/rezervari-panou.md`), **Vouchere**, **Copaci și locuri** (cu cod QR), **Recepție** (rezervări cu cod QR și fișa de cazare), **Registrul fișelor** (numai pentru tine), **Echipă** și **Istoric**.
 
 ## Intri
 1. Apeși **Administrare** din subsolul site-ului (sau scrii adresa de mai sus).
@@ -15,13 +15,13 @@ Ce e acum în Zonă: **Vouchere**, **Copaci și locuri** (cu cod QR), **Recepți
 Limitarea încercărilor repetate de parolă **nu** e în plugin (hotărâre din `docs/securitate.md`: se face din firewall-ul hostingului, ca să nu poată un atacator să blocheze pe toată lumea). Parolele generate pentru colegi sunt lungi (12 caractere, litere și cifre).
 
 ## Cine ce vede
-| Cont | Vouchere | Copaci și locuri | Echipă | Administrarea WordPress |
-|---|---|---|---|---|
-| **Administrator** (tu) | toate | da | da | da |
-| **Manager de magazin** | toate | da | nu | cum are acum |
-| **Editor** | nu | da | nu | cum are acum |
-| **Vânzări (Grădina)** — conturile colegilor | **numai ale lui**, în limite | nu | nu | **nu** (e trimis înapoi în Zonă) |
-| **Recepție (Grădina)** — conturile colegilor de la recepție | nu | nu | nu | **nu** (e trimis înapoi în Zonă) |
+| Cont | Rezervări | Vouchere | Copaci și locuri | Echipă | Administrarea WordPress |
+|---|---|---|---|---|---|
+| **Administrator** (tu) | tot, cu sume și setările calendarelor | toate | da | da | da |
+| **Manager de magazin** | tot, **fără sume** și fără setări | toate | da | nu | cum are acum |
+| **Editor** | nu | nu | da | nu | cum are acum |
+| **Vânzări (Grădina)** — conturile colegilor | **numai grila Ocupare** (liber/ocupat, fără nume și telefoane) | **numai ale lui**, în limite | nu | nu | **nu** (e trimis înapoi în Zonă) |
+| **Recepție (Grădina)** — conturile colegilor de la recepție | tot, **fără sume** și fără setări | nu | nu | nu | **nu** (e trimis înapoi în Zonă) |
 
 La **Recepție** (căutarea rezervărilor) au acces: administratorul, managerul de magazin și conturile „Recepție (Grădina)”. **Istoricul căutărilor** de la Recepție îl vede numai administratorul.
 

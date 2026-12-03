@@ -84,3 +84,13 @@ NODE_PATH="$(npm root -g):<folder>/node_modules" GI_PHP_LOG=<wp>/wp-content/gi-p
 ```
 GI_BASE=http://127.0.0.1:9400 GI_PHP_LOG=<wp>/wp-content/gi-php-errors.log GI_SHOTS=<folder capturi> NODE_PATH=$(npm root -g) node tools/local-wp/test-1-9-0.js
 ```
+
+## Testul panoului de rezervări (pluginul 1.12.0)
+`test-1-12-0.js` verifică Zona echipei → **Rezervări**: setările calendarelor (numai administratorul, linkul refuzat fără https, linkul salvat ascuns și ținut numai în setări), citirea calendarelor iCal (Airbnb „Reserved” / „Not available”, Booking „CLOSED - Not available”, rânduri „împăturite”, fus orar, calendar care nu răspunde), prima citire fără „Nou” și fără emailuri, rezervarea nouă cu „Nou” și email fără date personale, rezervarea la telefon (validare, avertisment, anulare), **rezervarea dublă** (o rezervare la telefon peste o rezervare Airbnb: roșu sus și în grilă, email), capacitatea depășită de comenzile fără unitate, ecranele Astăzi / Acum / 14 zile / Ocupare fără derulare pe orizontală, recitirea la deschidere, programarea la 5 minute (și oprirea ei la dezactivare), drepturile (Vânzări numai grila, refuzat de server la orice formular chiar cu cod de siguranță valid; Recepție și managerul fără sume și fără setări) și istoricul fără date personale. Calendarele de probă sunt inventate, se servesc local și se șterg la final, ca și comenzile, conturile și rezervările de probă.
+
+Are nevoie de `mu-plugins/gi-test-1-12-0.php` (lasă pluginul să citească `http://127.0.0.1:9411/`, ține minte emailurile fără să le trimită) și de un server de fișiere pe portul 9411:
+```
+mkdir -p /tmp/gi-ics && python3 -m http.server 9411 --bind 127.0.0.1 --directory /tmp/gi-ics &
+GI_ICS_DIR=/tmp/gi-ics GI_SHOTS=capturi/rezervari GI_PHP_LOG=wordpress/wp-content/debug.log NODE_PATH="$(npm root -g)" node tools/local-wp/test-1-12-0.js
+```
+Cu `GI_SHOTS`, capturile (390 și 1440 px) se fac cu `tools/shot.js`, care primește cookie-urile contului prin `GI_SHOT_STATE` (un fișier „storageState” Playwright). Cu `GI_KEEP=1`, datele de probă rămân (pentru depanare).

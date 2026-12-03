@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
 
 $gi_zona_title = GI_Zona::page_title();
 $gi_zona_login = !is_user_logged_in();
-$gi_zona_lead = $gi_zona_login ? 'Pentru echipa Grădinii: vouchere, copaci și locuri, conturi pentru colegi.' : 'Instrumentele echipei, într-un singur loc.';
+$gi_zona_lead = $gi_zona_login ? 'Pentru echipa Grădinii: rezervări, vouchere, copaci și locuri, conturi pentru colegi.' : ('rezervari' === GI_Zona::section() ? 'Site, Airbnb, Booking și telefon, într-un singur loc.' : 'Instrumentele echipei, într-un singur loc.');
 
 gi_part('document-start', array('shell_class' => 'site-shell gi-site gi-dedicated gi-content-site gi-zona-site'));
 gi_part('header');

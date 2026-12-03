@@ -254,24 +254,45 @@ final class GI_Rezervari {
             'copii' => null,
         );
         foreach ($order->get_items() as $item) {
-            $row = array('nume' => $item->get_name(), 'cantitate' => (int) $item->get_quantity(), 'detalii' => array());
-            foreach ($item->get_formatted_meta_data('_', true) as $meta) {
-                $label = trim(wp_strip_all_tags((string) $meta->display_key));
-                $value = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $meta->display_value)));
-                $row['detalii'][] = array('eticheta' => $label, 'valoare' => $value);
-                if (1 === preg_match('/check\s*-?\s*in|sosire|arriv/i', $label) && '' === $out['sosire']) {
-                    $out['sosire'] = self::parse_date($value);
-                } elseif (1 === preg_match('/check\s*-?\s*out|plecare|depart/i', $label) && '' === $out['plecare']) {
-                    $out['plecare'] = self::parse_date($value);
-                } elseif (1 === preg_match('/adul[tțţ]|adult/iu', $label) && null === $out['adulti']) { // „Adulți” se scrie cu ț, deci „adult” singur nu l-ar prinde
-                    $out['adulti'] = (int) $value;
-                } elseif (1 === preg_match('/copi|child|minor/iu', $label) && null === $out['copii']) {
-                    $out['copii'] = (int) $value;
+            $d = self::item_details($item);
+            foreach (array('sosire', 'plecare') as $k) {
+                if ('' === $out[$k]) {
+                    $out[$k] = $d[$k];
                 }
             }
-            $out['produse'][] = $row;
+            foreach (array('adulti', 'copii') as $k) {
+                if (null === $out[$k]) {
+                    $out[$k] = $d[$k];
+                }
+            }
+            $out['produse'][] = array('nume' => $d['nume'], 'cantitate' => $d['cantitate'], 'detalii' => $d['detalii']);
         }
         $out['nopti'] = ('' !== $out['sosire'] && '' !== $out['plecare']) ? max(0, (int) round((strtotime($out['plecare'] . ' UTC') - strtotime($out['sosire'] . ' UTC')) / 86400)) : null;
+        return $out;
+    }
+
+    /**
+     * Datele unui rând din comandă (un produs rezervat), citite din eticheta câmpurilor puse de modulul de rezervări: sosire, plecare (Y-m-d sau ''),
+     * adulți, copii (sau null) și toate câmpurile, ca listă. Folosit de Recepție (rezumatul comenzii) și de panoul Rezervări (un rând = o ședere).
+     *
+     * @return array{nume:string,cantitate:int,produs:int,sosire:string,plecare:string,adulti:int|null,copii:int|null,detalii:array<int,array{eticheta:string,valoare:string}>}
+     */
+    public static function item_details($item) {
+        $out = array('nume' => (string) $item->get_name(), 'cantitate' => (int) $item->get_quantity(), 'produs' => method_exists($item, 'get_product_id') ? (int) $item->get_product_id() : 0, 'sosire' => '', 'plecare' => '', 'adulti' => null, 'copii' => null, 'detalii' => array());
+        foreach ($item->get_formatted_meta_data('_', true) as $meta) {
+            $label = trim(wp_strip_all_tags((string) $meta->display_key));
+            $value = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $meta->display_value)));
+            $out['detalii'][] = array('eticheta' => $label, 'valoare' => $value);
+            if (1 === preg_match('/check\s*-?\s*in|sosire|arriv/i', $label) && '' === $out['sosire']) {
+                $out['sosire'] = self::parse_date($value);
+            } elseif (1 === preg_match('/check\s*-?\s*out|plecare|depart/i', $label) && '' === $out['plecare']) {
+                $out['plecare'] = self::parse_date($value);
+            } elseif (1 === preg_match('/adul[tțţ]|adult/iu', $label) && null === $out['adulti']) { // „Adulți” se scrie cu ț, deci „adult” singur nu l-ar prinde
+                $out['adulti'] = (int) $value;
+            } elseif (1 === preg_match('/copi|child|minor/iu', $label) && null === $out['copii']) {
+                $out['copii'] = (int) $value;
+            }
+        }
         return $out;
     }
 

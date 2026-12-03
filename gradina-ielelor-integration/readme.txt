@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.11.1
+Stable tag: 1.12.0
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,14 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.12.0 =
+* Zona echipei → Rezervări: toate rezervările într-un singur loc, gândit întâi pentru telefon. Surse: comenzile de pe site (WooCommerce + BRW, citite ca la Recepție), calendarele Airbnb și Booking (iCal) ale fiecărei unități (Glamping 1–4, Bungalow 1–4), citite direct de site, și rezervările primite la telefon sau „din poartă” (formular propriu, tabelul `gi_rez_telefon`: unitate, sosire, plecare, nume, telefon, persoane, starea plății, suma numai pentru administrator, notă; modificare și anulare).
+* Ecrane: Astăzi (sosiri și plecări, cu buton de apel), Acum în Grădină, Următoarele 14 zile, Ocupare (unități × 14 sau 30 de nopți, culori pe surse, zile blocate hașurate). Sus, în roșu: rezervările duble (aceeași unitate, două rezervări sigure în aceleași nopți) și nopțile cu mai multe rezervări de pe site fără unitate decât unități. Campingul apare în liste, nu în grilă.
+* Calendarele Airbnb și Booking: linkurile (secrete) se pun numai de administrator, în Zonă (câte unul pe unitate și canal, numai https), stau numai în baza de date și nu se mai arată întregi. Se citesc la 5 minute (WP-Cron, programare proprie, oprită la dezactivare), la deschiderea panoului dacă sunt mai vechi de 2 minute (din fundal) și cu „Actualizează acum”. Fiecare canal arată „citit acum X min”; calendarul care nu se poate citi are mesaj clar, cu ultima citire reușită. Airbnb „Reserved” = rezervare, „Not available” = zile blocate; Booking „CLOSED - Not available” = ocupat (rezervare sau blocare). Echipa poate scrie numele, telefonul, persoanele și o notă la fiecare. Descrierea evenimentelor nu se păstrează; rândurile se șterg la 90 de zile după plecare.
+* Rezervările noi de pe Airbnb și Booking (nu la prima citire) sunt „Nou” până le vede cineva; email (fără date personale) la rezervare nouă și la rezervare dublă nouă, la adresa de administrare sau la cea din setări; emailurile se pot opri.
+* Drepturi verificate pe server: administratorul vede tot (sume, setări); managerul de magazin și „Recepție (Grădina)” văd tot fără sume și fără setări; „Vânzări (Grădina)” vede numai grila Ocupare, fără nume și telefoane, oricare ar fi adresa, iar orice formular trimis de pe contul lui e refuzat. Istoric (fără date personale): rezervările la telefon adăugate, modificate, anulate, completările și setările calendarelor.
+* Panoul nu schimbă disponibilitatea de pe site (BRW) și nu creează comenzi; rezervările la telefon se închid în continuare de mână în 5starDesk și în BRW (amintire la salvare). Ghid: `docs/rezervari-panou.md`.
 
 = 1.11.1 =
 * Cookie-uri trimise de server: unele module ale site-ului (cel de Meta/Facebook) trimit ele însele, din server, cookie-uri de marketing (de exemplu `_fbp`) la prima cerere a unui vizitator, înainte de orice alegere. Bannerul le ștergea din browser, dar serverul le punea la loc la pagina următoare. Acum, chiar înainte să plece răspunsul, antetele `Set-Cookie` pentru cookie-uri de statistică (`_ga*`, `_gid`, `_gat*`, `__utm*`, `sbjs_*`) sau de marketing (`_fbp`, `_fbc`, `_gcl_*`, `_gac_*`, `_ttp`, `_tt_*`, `ttclid`) ale unei categorii neacordate se scot. Cookie-urile necesare (autentificare, coș, limbă, alegerea proprie) și ștergerile de cookie-uri nu se ating. Se aplică cu bannerul pornit; administrarea nu e atinsă.

@@ -3,7 +3,7 @@
  * Plugin Name: Grădina Ielelor — Site + BRW
  * Plugin URI: https://gradina-ielelor.ro/
  * Description: Template-uri server-side pentru pagina principală și paginile dedicate celor cinci categorii (Bungalow, Glamping, Camping & rulote, Festivaluri & tabere, Evenimente private), cu WooCommerce + OVABRW drept singur motor de rezervări. Nu include și nu pornește formularul React demonstrativ.
- * Version: 1.11.1
+ * Version: 1.12.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Echipa Grădina Ielelor
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('GI_VERSION', '1.11.1');
+define('GI_VERSION', '1.12.0');
 define('GI_FILE', __FILE__);
 define('GI_PATH', plugin_dir_path(__FILE__));
 define('GI_URL', plugin_dir_url(__FILE__));
@@ -46,6 +46,8 @@ require_once GI_PATH . 'includes/class-gi-fise.php';
 require_once GI_PATH . 'includes/class-gi-text.php';
 require_once GI_PATH . 'includes/class-gi-harta.php';
 require_once GI_PATH . 'includes/class-gi-vouchere.php';
+require_once GI_PATH . 'includes/class-gi-ical.php';
+require_once GI_PATH . 'includes/class-gi-rezervari-panou.php';
 require_once GI_PATH . 'includes/class-gi-zona.php';
 
 add_action('before_woocommerce_init', function () {
@@ -69,4 +71,6 @@ GI_Rezervari::init();
 GI_Fise::init();
 GI_Harta::init();
 GI_Vouchere::init();
+GI_Ical::init();
+GI_Rezervari_Panou::init();
 GI_Zona::init();
