@@ -307,6 +307,8 @@ async function decode(page, selector, index) {
 
   // ------------------------------------------------------------------ 6. Aplicarea voucherului în coș
   {
+    // Produsul de probă „Rezervare de probă” (îl pune gi-local-setup.php): numărul lui diferă de la o instalare locală la alta, deci îl căutăm după nume.
+    const PID = await (async () => { const r = await fetch(BASE + '/?post_type=product&name=rezervare-de-proba'); const m = (await r.text()).match(/postid-(\d+)/); return m ? m[1] : '30'; })();
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     page.setDefaultTimeout(90000);
@@ -316,20 +318,22 @@ async function decode(page, selector, index) {
     const cookies = await ctx.cookies();
     const ck = cookies.find((c) => c.name === 'gi_cod');
     ok(ck && ck.value === code && ck.httpOnly, 'voucher scanat: codul e reținut într-un cookie (30 de zile, fără acces din JavaScript)');
-    await page.goto(BASE + '/?add-to-cart=30', { waitUntil: 'load' });
+    await page.goto(BASE + '/?add-to-cart=' + PID, { waitUntil: 'load' });
     await page.goto(BASE + '/cart/', { waitUntil: 'load' });
     const cart = (await page.textContent('body')).replace(/\s+/g, ' ');
     ok(new RegExp(codes[2].replace(/-/g, '[- ]'), 'i').test(cart) && /50[,.]00/.test(cart), 'voucher scanat: în coș, reducerea de 50 lei e aplicată singură');
-    ok((await page.locator('.cart-discount').count()) === 1 && (await page.locator('[class*="is-error"], .woocommerce-error').count()) === 0, 'voucher scanat: o singură reducere aplicată, fără mesaje de eroare');
+    const d1 = await page.locator('.cart-discount').count(); const e1 = await page.locator('[class*="is-error"], .woocommerce-error').count();
+    ok(d1 === 1 && e1 === 0, `voucher scanat: o singură reducere aplicată, fără mesaje de eroare (reduceri ${d1}, erori ${e1}${e1 ? ': ' + (await page.locator('[class*="is-error"], .woocommerce-error').allInnerTexts()).join(' | ').slice(0, 200) : ''})`);
     ok(!(await ctx.cookies()).some((c) => c.name === 'gi_cod'), 'voucher scanat: după încercare, cookie-ul se șterge (nu mai reapare nimic la pagina următoare)');
     await page.reload({ waitUntil: 'load' });
-    ok((await page.locator('.cart-discount').count()) === 1 && (await page.locator('[class*="is-error"], .woocommerce-error').count()) === 0, 'voucher scanat: la reîncărcare nu apar erori sau aplicări în plus');
+    const d2 = await page.locator('.cart-discount').count(); const e2 = await page.locator('[class*="is-error"], .woocommerce-error').count();
+    ok(d2 === 1 && e2 === 0, `voucher scanat: la reîncărcare nu apar erori sau aplicări în plus (reduceri ${d2}, erori ${e2}${e2 ? ': ' + (await page.locator('[class*="is-error"], .woocommerce-error').allInnerTexts()).join(' | ').slice(0, 200) : ''})`);
     // cod inventat: fără erori grave
     const ctx2 = await browser.newContext();
     const p2 = await ctx2.newPage();
     p2.setDefaultTimeout(90000);
     await p2.goto(BASE + '/?gi_cod=NU-EXISTA-1234', { waitUntil: 'load' });
-    await p2.goto(BASE + '/?add-to-cart=30', { waitUntil: 'load' });
+    await p2.goto(BASE + '/?add-to-cart=' + PID, { waitUntil: 'load' });
     await p2.goto(BASE + '/cart/', { waitUntil: 'load' });
     const bad = await p2.textContent('body');
     const viaRest = await (await browser.newContext()).request.get(BASE + '/wp-json/wp/v2/puncte?gi_cod=ABCD-EFGH', { maxRedirects: 0 });
@@ -343,7 +347,7 @@ async function decode(page, selector, index) {
     const p3 = await ctx3.newPage();
     p3.setDefaultTimeout(90000);
     await p3.goto(BASE + '/?gi_cod=PLAIN' + STAMP, { waitUntil: 'load' });
-    await p3.goto(BASE + '/?add-to-cart=30', { waitUntil: 'load' });
+    await p3.goto(BASE + '/?add-to-cart=' + PID, { waitUntil: 'load' });
     await p3.goto(BASE + '/cart/', { waitUntil: 'load' });
     ok((await p3.locator('.cart-discount').count()) === 0, 'cupon obișnuit prin codul QR: nu se aplică (doar voucherele generate din zona Grădina)');
     await ctx3.close();
