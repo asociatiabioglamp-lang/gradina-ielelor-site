@@ -2,7 +2,7 @@
 
 Cerere de la proprietară (21.11.2026): „implementează să afișeze ok”. Site-ul măsura vizitele (Google Analytics, iar pe paginile vechi și Facebook și TikTok) fără să ceară acordul vizitatorului. De la 1.9.0 apare un banner, iar măsurarea pornește numai după acord.
 
-**Atenție:** textele bannerului, pagina „Cookies” și durata alegerii (180 de zile) sunt făcute după practica obișnuită și nu sunt verificate de un jurist. Rămân de arătat unui jurist (secțiunea 5).
+**Validare juridică:** textele bannerului și pagina „Cookies” au fost **validate de jurist** (comunicat de proprietară, 06.12.2026, fără modificări cerute; data și numele juristului nu sunt păstrate aici). Din secțiunea 5 mai rămân de confirmat punctele 3–7 (durata de 180 de zile, transferul către Google, măsurarea numai după acord, GTranslate, Safari), dacă nu au fost incluse în validare.
 
 ## 1. Ce vede vizitatorul
 - **Prima vizită, pe orice pagină** (și pe cele vechi): un banner mic, jos. Trei butoane: **Accept toate**, **Refuz** (la fel de mari și de vizibile) și **Alege**.
@@ -69,7 +69,7 @@ Lista de mai jos e făcută din ce se știe din cod și din paginile publice; **
 | `_ga`, `_ga_*` (prin Tag Manager, după acord) | statistici | statistici |
 | `_fbp`, `_ttp` și altele (numai dacă se adaugă în Tag Manager) | reclame | marketing |
 
-## 5. Ce trebuie văzut de un jurist
+## 5. Ce trebuie văzut de un jurist (punctele 1 și 2: validate, 06.12.2026)
 1. Textele bannerului și ale rândurilor din „Alege”.
 2. **Pagina „Cookies”** (`info-util/politica-cookies`): e un text general, mai vechi, care vorbește de personalizarea reclamelor și de „partenerii de rețele sociale și de publicitate”. Trebuie pusă de acord cu ce folosește site-ul acum (Google Analytics, după acord).
 3. Durata de 180 de zile și faptul că după „Refuz” nu se mai întreabă 180 de zile.
