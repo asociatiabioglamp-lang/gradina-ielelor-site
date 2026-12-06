@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.11.1
+Stable tag: 1.11.2
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,9 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.11.2 =
+* Pagina unui loc din Grădină (copac, plantă, deschisă din codul QR sau din căutări): sub text apare invitația „Vino să vezi Grădina pe viu” (unde suntem, cum se poate rămâne peste noapte, sezonul din Setări), cu butonul „Verifică disponibilitatea” și linkul „Cum e în Grădină”. Paginile despre plante primesc multe afișări în Google (căutări despre măceș, coriandru, agriș), dar puține clicuri spre rezervare. Invitația nu apare când pagina e deschisă din plată și nu se printează.
 
 = 1.11.1 =
 * Cookie-uri trimise de server: unele module ale site-ului (cel de Meta/Facebook) trimit ele însele, din server, cookie-uri de marketing (de exemplu `_fbp`) la prima cerere a unui vizitator, înainte de orice alegere. Bannerul le ștergea din browser, dar serverul le punea la loc la pagina următoare. Acum, chiar înainte să plece răspunsul, antetele `Set-Cookie` pentru cookie-uri de statistică (`_ga*`, `_gid`, `_gat*`, `__utm*`, `sbjs_*`) sau de marketing (`_fbp`, `_fbc`, `_gcl_*`, `_gac_*`, `_ttp`, `_tt_*`, `ttclid`) ale unei categorii neacordate se scot. Cookie-urile necesare (autentificare, coș, limbă, alegerea proprie) și ștergerile de cookie-uri nu se ating. Se aplică cu bannerul pornit; administrarea nu e atinsă.
