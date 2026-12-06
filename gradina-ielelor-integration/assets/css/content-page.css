@@ -186,11 +186,11 @@
 .gi-site .gi-punct-lista small { padding: 0 14px; color: var(--text-2); }
 
 /* „Vino să vezi Grădina pe viu” (1.11.2): invitația de sub textul paginii unui loc din Grădină (copac, plantă). Vizitatorii vin de multe ori din căutări despre plante. */
-.gi-site .gi-punct-vino { margin: clamp(28px, 4vw, 48px) 0 0; padding: clamp(20px, 3.5vw, 32px); border-radius: 18px; background: var(--meadow-50, #eef6e7); border: 1px solid rgb(var(--shade) / .1); }
+.gi-site .gi-punct-vino { max-width: 70ch; margin: clamp(28px, 4vw, 48px) auto 0; padding: clamp(20px, 3.5vw, 32px); border-radius: 18px; background: var(--meadow-50, #eef6e7); border: 1px solid rgb(var(--shade) / .1); }
 .gi-site .gi-punct-vino h2 { margin: 0 0 10px; font-size: clamp(24px, 3vw, 32px); }
 .gi-site .gi-punct-vino p { margin: 0 0 16px; max-width: 62ch; }
 .gi-site .gi-punct-vino-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
-.gi-site .gi-punct-vino-actions .gi-text-link { font-weight: 650; }
+.gi-site .gi-punct-vino-actions .gi-text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; font-weight: 650; }
 @media (max-width: 600px) {
   .gi-site .gi-punct-vino-actions { flex-direction: column; align-items: stretch; text-align: center; }
   .gi-site .gi-punct-vino-actions .button { width: 100%; justify-content: center; }

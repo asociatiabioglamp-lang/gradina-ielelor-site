@@ -62,15 +62,26 @@ while (have_posts()) :
             </article>
 
             <?php if (!$gi_from_checkout) : ?>
-                <?php $gi_sezon = gi_season('glamping'); ?>
-                <aside class="gi-punct-vino" aria-labelledby="vino-titlu">
-                    <h2 id="vino-titlu">Vino să vezi Grădina pe viu</h2>
+                <?php
+                // Sezonul se spune numai când cele trei feluri de cazare (camping, glamping, bungalow) au același sezon în Setări; altfel nu alegem unul în locul celorlalte.
+                $gi_sezon = gi_season('glamping');
+                if ('' === $gi_sezon || gi_season('camping') !== $gi_sezon || gi_season('bungalow') !== $gi_sezon) {
+                    $gi_sezon = '';
+                }
+                $gi_sezon = rtrim($gi_sezon, " .\t\n\r");
+                // Cine a scanat codul QR din teren (utm_source=qr) e deja în Grădină: alt titlu, aceeași ofertă.
+                $gi_la_fata_locului = isset($_GET['utm_source']) && 'qr' === sanitize_key(wp_unslash($_GET['utm_source'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                ?>
+                <section class="gi-punct-vino" aria-labelledby="vino-titlu">
+                    <h2 id="vino-titlu"><?php echo $gi_la_fata_locului ? 'Rămâi mai mult în Grădină' : 'Vino să vezi Grădina pe viu'; ?></h2>
                     <p>Suntem în Sâmbăta de Sus, la poalele Munților Făgăraș. Poți rămâne peste noapte în cort, în rulotă, în bungalow sau în glamping.<?php echo '' !== $gi_sezon ? ' Sezonul: ' . esc_html($gi_sezon) . '.' : ''; ?></p>
                     <div class="gi-punct-vino-actions">
                         <a class="button button-primary" href="<?php echo esc_url($gi_back_url); ?>" data-gi-book>Verifică disponibilitatea</a>
-                        <a class="gi-text-link" href="<?php echo esc_url(gi_clean_page_url('despre-noi')); ?>">Cum e în Grădină</a>
+                        <?php if (!$gi_la_fata_locului) : ?>
+                            <a class="gi-text-link" href="<?php echo esc_url(gi_clean_page_url('despre-noi')); ?>">Cum e în Grădină</a>
+                        <?php endif; ?>
                     </div>
-                </aside>
+                </section>
             <?php endif; ?>
 
             <?php if ($gi_others) : ?>
