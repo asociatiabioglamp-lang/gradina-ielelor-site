@@ -11,7 +11,7 @@
 | de pe 16 martie 2027 | nimic |
 
 - **Perioada de ședere:** toate nopțile între 1 mai și 30 septembrie 2027 (plecarea cel târziu pe 1 octombrie, ca sezonul „1 mai – 1 octombrie”). O singură noapte în afara perioadei: fără reducere, cu mesaj în coș.
-- **Ce cazări:** produsele din categoriile Glamping, Bungalow, Camping (cort) și Rulote, cu subcategoriile lor (categoriile din Setări → Grădina Ielelor). Festivalurile, evenimentele și orice alt produs nu primesc reducere. Reducerea se aplică la **tot rândul cazării din coș**, adică la tot ce calculează BRW: și patul suplimentar, și persoanele de la camping. A scoate patul suplimentar ar cere citirea calculului BRW pe bucăți, deci nu e setare.
+- **Ce cazări:** produsele din categoriile Glamping, Bungalow, Camping (cort) și Rulote, cu subcategoriile lor (categoriile din Setări → Grădina Ielelor). Festivalurile, evenimentele și orice alt produs nu primesc reducere. Reducerea se aplică la **tot rândul cazării din coș**, adică la tot ce calculează BRW: și patul suplimentar, și persoanele de la camping (decizia din 16.12: patul suplimentar intră la reducere; reducerea se aplică la tot coșul cazării). E mereu așa, fără setare; dacă patul ar veni ca rând separat, dintr-un produs din categoria Glamping, primește și el reducerea (verificat local).
 - **Numai la plata online.** Dacă clientul alege plata în locație (sau transfer, ramburs), reducerea dispare și coșul spune de ce. Metodele „online” sunt, implicit, toate în afară de plata în locație și de cele offline (`cod`, `bacs`, `cheque`); se pot alege de mână din Setări.
 - **Fără cod:** apare singură în coș și la finalizare, ca rând separat „Early booking 2027 (−25%)”. Rândul cazării rămâne la prețul întreg.
 
@@ -23,6 +23,11 @@
 **Prețurile de referință** (215 / 260 / pat 60; 385 / 495; camping 90 + 35) sunt cele din 1.11.3 și se schimbă din Setări. Sunt numai pentru textul de pe pagini: reducerea din coș se calculează din prețul real BRW.
 
 **De întrebat juristul înainte de pornire:** la o reducere anunțată, prețul „în loc de” trebuie, de regulă, să fie cel mai mic preț practicat în ultimele 30 de zile. Dacă 1.11.3 (prețurile +10%) și early booking-ul pornesc aproape în aceeași zi, cel mai mic preț din ultimele 30 de zile e cel vechi (195 / 235 / pat 55; 350 / 450; camping 80 + 30), iar față de el reducerea reală la −25% e de aproximativ 17%. Variante, după răspunsul juristului: (1) se pornește așa; (2) se schimbă formularea, după cum spune juristul (de exemplu, fără „în loc de” pe paginile ofertelor: se debifează „Prețul pe paginile ofertelor”). Prețurile de referință din Setări nu se pun pe cele vechi: din ele se calculează și prețul „plătești … lei”, care trebuie să fie cel din coș. Ecranul Setări → Early booking are același avertisment lângă prețurile de referință.
+
+## Booking, Airbnb și 5starDesk
+Prețurile de pe Booking și Airbnb vin din 5starDesk. În acest depozit nu există nicio legătură de prețuri spre 5starDesk (nici plugin, nici feed, nici API); singura legătură e calendarul iCal (zile ocupate, fără prețuri), prin BRW „Sync Order” și modulul „BRW iCal Fix” de pe live. **Reducerea din coș nu ajunge la 5starDesk**: prețurile din BRW rămân aceleași. Pe Booking și Airbnb, aceeași reducere se pune separat, într-un singur loc (în 5starDesk sau ca promoție pe platformă, niciodată în amândouă), după ghidurile din HQ `docs/ghiduri-early-booking/`. Modul în care se trimit prețurile spre 5starDesk nu s-a schimbat.
+
+**Prețul de referință** (proprietara: „prețurile de referință sunt pe site”, pentru toate canalele) trebuie să fie același pe site (prețul din BRW), pe Booking și pe Airbnb. Dacă se instalează 1.11.4 cu prețurile +10% din 1.11.3, tabelele de pe Booking și Airbnb se refac din prețurile noi; altfel platformele ar fi mai ieftine decât site-ul.
 
 ## Voucherele și alte coduri (decizia din 16.12.2026)
 - **Voucherele din Zona echipei** (de la anulări și de la premii) **se cumulează**: setarea e implicit **DA**.
@@ -45,7 +50,7 @@ Când următoarea schimbare de treaptă e mai aproape decât durata obișnuită 
 - **NETOPIA** (sandbox pe staging) și **FGO** (oprit pe staging, are cheile reale): nu știm cum trece rândul negativ în factura FGO. De verificat la prima comandă reală sau cu suportul FGO.
 - **Auto Coupons:** nu s-a putut descărca (wordpress.org e blocat în mediul de lucru). Comportamentul e cel al cupoanelor WooCommerce obișnuite, încercat local.
 - **LiteSpeed** real: numai semnalul trimis (durata) e verificat local.
-- Coșul și finalizarea **cu blocuri** (nu cele clasice, folosite pe live de tema `giw`): reducerea merge, dar mesajele explicative apar numai pe paginile clasice. La finalizarea prin Store API (blocuri sau o cerere directă), reducerea urmează metoda de plată trimisă în cerere: plata în locație = fără reducere (verificat local).
+- Coșul și finalizarea **cu blocuri** (nu cele clasice, folosite pe live de tema `giw`): reducerea merge, dar mesajele explicative apar numai pe paginile clasice. La finalizarea prin Store API (blocuri sau o cerere directă), reducerea urmează metoda de plată trimisă în cerere: plata în locație = fără reducere (verificat local). Pe pagina cu blocuri, totalul arătat înainte de „Plasează comanda” poate include reducerea și când se alege plata în locație (pagina nu recalculează la schimbarea metodei); comanda iese corect, fără reducere. Pe live nu se întâmplă: finalizarea e cea clasică (cerută și de caseta Regulamentului).
 
 ## Instalare
 - **1.11.4 conține 1.11.3** (prețurile +10% și regula pentru copii), care nu e încă pe live. O singură instalare le aduce pe amândouă. Prețurile din BRW se schimbă în aceeași zi (vezi `docs/preturi-2026-12.md`).

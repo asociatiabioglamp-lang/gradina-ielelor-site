@@ -683,7 +683,7 @@ final class GI_Early_Booking {
         }
         $p = (float) $state['tier']['percent'] / 100;
         if ($coupon instanceof WC_Coupon && 'percent' === $coupon->get_discount_type()) {
-            $discount = floor($discount * (1 - $p) * 100) / 100;
+            $discount = round((float) $discount - self::line_discount($discount, $state['tier']['percent']), self::decimals());
         }
         $price = $state['items'][$key];
         $already = 0.0;
@@ -798,8 +798,9 @@ final class GI_Early_Booking {
         if ($next <= 0) {
             return;
         }
-        // numai scurtează memoria (niciodată peste durata obișnuită din LiteSpeed, implicit 7 zile)
-        $default = (int) get_option('litespeed.conf.cache-ttl_pub', 604800);
+        // numai scurtează memoria (niciodată peste durata obișnuită din LiteSpeed, implicit 7 zile; prima pagină are durata ei)
+        $front = function_exists('is_front_page') && is_front_page();
+        $default = (int) get_option($front ? 'litespeed.conf.cache-ttl_frontpage' : 'litespeed.conf.cache-ttl_pub', 604800);
         $left = max(60, $next - self::now());
         if ($default <= 0 || $left < $default) {
             do_action('litespeed_control_set_ttl', $left);

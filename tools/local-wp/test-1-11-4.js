@@ -98,6 +98,11 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   ok(near(EB(st) ? EB(st).total : 0, -125), 'produs într-o subcategorie a Glamping: cu reducere');
   st = await cart([{ p: 'cort', in: '2027-08-01', out: '2027-08-02', price: 160 }, { p: 'rulota', in: '2027-08-01', out: '2027-08-03', price: 250 }]);
   ok(near(EB(st) ? EB(st).total : 0, -102.5) && near(st.total, 307.5), 'camping (cort 160 + rulotă 250): −102,50, total 307,50');
+  // glamping + pat suplimentar (decizia din 16.12: patul intră la reducere, ca tot coșul cazării); BRW pune patul în prețul rândului
+  st = await cart([{ p: 'glamping', in: '2027-06-01', out: '2027-06-03', price: 550 }]);
+  ok(near(EB(st) ? EB(st).total : 0, -137.5) && near(st.total, 412.5), 'glamping, 2 nopți marți–joi cu pat suplimentar (2 × 215 + 2 × 60 = 550): −137,50 din tot, total 412,50');
+  st = await cart([{ p: 'glamping', in: '2027-06-01', out: '2027-06-03', price: 430 }, { p: 'sub', in: '2027-06-01', out: '2027-06-03', price: 120 }]);
+  ok(near(EB(st) ? EB(st).total : 0, -137.5) && near(st.total, 412.5), 'patul suplimentar ca rând separat (produs din categoria Glamping): tot cu reducere, −137,50 din 430 + 120');
   st = await cart([BUNG, { p: 'glamping', in: '2027-09-29', out: '2027-10-02', price: 400 }]);
   ok(near(EB(st) ? EB(st).total : 0, -225) && near(st.total, 1075) && st.messages.length === 1, 'coș amestecat: reducerea numai pe sejurul din sezon (−225 din 900, nu din 1300), cu mesaj pentru celălalt' + dbg(st));
 
@@ -121,6 +126,9 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   const v19 = await voucher('suma', 19);
   st = await cart([{ p: 'glamping', in: '2027-06-01', out: '2027-06-02', price: 19 }]); await j('coupon&code=' + v19); st = await j('state');
   ok(near(EB(st) ? EB(st).total : 0, -2.85) && near(st.total, 0), 'la −15%: 19 lei − 2,85 − voucher 16,15 = exact 0 de plată (' + st.total + ')');
+  const v100p = await voucher('procent', 100);
+  st = await cart([{ p: 'glamping', in: '2027-06-01', out: '2027-06-02', price: 19 }]); await j('coupon&code=' + v100p); st = await j('state');
+  ok(near(EB(st) ? EB(st).total : 0, -2.85) && near(st.total, 0), 'la −15%: voucher 100% pe 19 lei, după early booking: exact 0 de plată (' + st.total + ')');
   await clock(RO('2026-12-20T18:00:00'));
   await opt({ enabled: 1, stack_vouchers: 0 });
   st = await cart([BUNG]); await j('coupon&code=' + v500); st = await j('state');
