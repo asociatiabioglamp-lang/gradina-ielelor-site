@@ -29,7 +29,7 @@
       if (visible(s) && s.value === '') {
         var first = s.options && s.options[0] ? s.options[0].text : '';
         found.push({
-          text: /adul/i.test(first) ? 'Alege numărul de adulți, ca să putem calcula rezervarea.' : 'Alege o opțiune ca să poți continua.',
+          text: /adul|persoan/i.test(first) ? 'Alege numărul de persoane de la 14 ani, ca să putem calcula rezervarea.' : 'Alege o opțiune ca să poți continua.',
           anchor: s.closest ? (s.closest('.ovabrw-select') || s) : s
         });
       }

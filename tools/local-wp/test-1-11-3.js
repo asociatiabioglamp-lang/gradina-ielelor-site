@@ -33,13 +33,13 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   // Prima pagină: cardurile și rândurile de preț
   ok(/de la 215 lei \/ noapte/.test(hub.html), 'prima pagină: cardul Glamping spune „de la 215 lei / noapte”');
   ok(/de la 385 lei \/ noapte/.test(hub.html), 'prima pagină: cardul Bungalow spune „de la 385 lei / noapte”');
-  ok(/90 lei loc \+ 35 lei \/ adult, pe noapte/.test(hub.html), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / adult, pe noapte”');
+  ok(/90 lei loc \+ 35 lei \/ persoană de la 14 ani, pe noapte/.test(hub.html), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / persoană de la 14 ani, pe noapte”');
   // Secțiunile detaliate de pe prima pagină (cu „Tarif orientativ”) apar numai pentru oferte fără pagină proprie (nu și acum, când toate au), așa că se verifică în sursă
   const content = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'includes', 'content.php'), 'utf8');
   const has = (t) => content.includes(t);
   ok(has("'price' => 'de la 215 lei',") && has("'price_note' => '/ noapte · 260 lei vineri și sâmbătă',"), 'secțiunea Glamping (sursă): „de la 215 lei”, „260 lei vineri și sâmbătă”');
   ok(has("'price' => 'de la 385 lei',") && has("'price_note' => '/ noapte · 495 lei vineri și sâmbătă',"), 'secțiunea Bungalow (sursă): „de la 385 lei”, „495 lei vineri și sâmbătă”');
-  ok(has("'price' => '90 lei',") && has("'price_note' => '/ noapte pentru loc, plus 35 lei pe adult',"), 'secțiunea Camping (sursă): „90 lei”, „plus 35 lei pe adult”');
+  ok(has("'price' => '90 lei',") && has("'price_note' => '/ noapte pentru loc, plus 35 lei pe persoană de la 14 ani',"), 'secțiunea Camping (sursă): „90 lei”, „plus 35 lei pe adult”');
 
   // Glamping
   ok(/de la 215 lei/.test(gl.html) && /260 lei/.test(gl.html), 'Glamping: „de la 215 lei” și „260 lei”');
@@ -57,11 +57,11 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   ok(/\bde la 385 lei\b[\s\S]{0,200}pe noapte/.test(bg.html), 'Bungalow: banda de sus — „de la 385 lei” pe noapte');
 
   // Camping
-  ok(/<dt>Loc de cort<\/dt>\s*<dd>90 lei/.test(cp.html) && /<dt>Loc de rulotă sau autorulotă<\/dt>\s*<dd>90 lei/.test(cp.html) && /<dt>Pentru fiecare adult<\/dt>\s*<dd>35 lei/.test(cp.html), 'Camping: tabelul de prețuri — cort 90, rulotă 90, adult 35 lei');
-  ok(/costă 90 lei pe noapte, la care se adaugă 35 lei pe noapte pentru fiecare adult\. De exemplu, o noapte pentru doi adulți costă 160 lei\./.test(cp.html), 'Camping: întrebarea „Cât costă o noapte?”, cu exemplul pentru doi adulți: 160 lei');
+  ok(/<dt>Loc de cort<\/dt>\s*<dd>90 lei/.test(cp.html) && /<dt>Loc de rulotă sau autorulotă<\/dt>\s*<dd>90 lei/.test(cp.html) && /<dt>Pentru fiecare persoană de la 14 ani<\/dt>\s*<dd>35 lei/.test(cp.html), 'Camping: tabelul de prețuri — cort 90, rulotă 90, persoană de la 14 ani 35 lei');
+  ok(/costă 90 lei pe noapte, la care se adaugă 35 lei pe noapte pentru fiecare persoană de la 14 ani\. Copiii sub 14 ani nu plătesc\. De exemplu, o noapte pentru două persoane de la 14 ani costă 160 lei\./.test(cp.html), 'Camping: întrebarea „Cât costă o noapte?”, cu copiii sub 14 ani gratuit și exemplul pentru două persoane: 160 lei');
   ok(90 + 2 * 35 === 160, 'socoteala exemplului: 90 + 2 × 35 = 160');
 
-  ok(/90 lei[\s\S]{0,120}pe noapte, locul de cort sau rulotă, plus 35 lei pe adult/.test(cp.html), 'Camping: banda de sus — „90 lei pe noapte, locul de cort sau rulotă, plus 35 lei pe adult”');
+  ok(/90 lei[\s\S]{0,120}pe noapte, locul de cort sau rulotă, plus 35 lei pe persoană de la 14 ani/.test(cp.html), 'Camping: banda de sus — „90 lei pe noapte, locul de cort sau rulotă, plus 35 lei pe persoană de la 14 ani”');
   // Ce NU trebuie atins: garanția de 50 de lei pentru grătar și „cu 10% mai mare” la plata în locație (pagina Regulament, dacă există în WordPress-ul local)
   const reg = await get('/regulament-politici/');
   if (reg.status === 200 && /garan/i.test(reg.html)) {
@@ -71,6 +71,21 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   }
   const regSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'content', 'pagini', 'regulament-politici.html'), 'utf8');
   ok(/50 de lei/.test(regSrc) && /10% mai mare/.test(regSrc), 'Regulament (sursă): garanția „50 de lei” și „cu 10% mai mare” au rămas neatinse');
+
+  // Regula „sub 14 ani gratuit, de la 14 ani preț întreg” (16.12.2026): nicio urmă de „adult” în prețul de la camping, regula spusă în tabel și în Regulament
+  ok(/Copiii sub 14 ani sunt gratuiți/.test(cp.html), 'Camping: tabelul de prețuri spune „Copiii sub 14 ani sunt gratuiți”');
+  ok(!/plus 35 lei pe adult|pentru fiecare adult|Pentru fiecare adult|doi adulți costă|35 lei \/ adult/.test(strip(cp.html)) && !/35 lei \/ adult/.test(strip(hub.html)), 'Camping și prima pagină: prețul nu mai e „pe adult” (e „pe persoană de la 14 ani”)');
+  const regSrc2 = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'content', 'pagini', 'regulament-politici.html'), 'utf8');
+  ok(/Copiii sub 14 ani sunt gratuiți\. De la 14 ani se plătește prețul întreg/.test(regSrc2) && /ocupat de două persoane de la 14 ani/.test(regSrc2) && !/ocupat de doi adulți/.test(regSrc2), 'Regulament (sursă): regula cu 14 ani, iar „doi adulți” a devenit „două persoane de la 14 ani”');
+  // Etichetele câmpurilor din formularul BRW: „Adulți” rămâne recunoscut, la fel și „Persoane de la 14 ani”; „Copii sub 14 ani” nu e luat drept adulți (expresiile se citesc din codul livrat, nu dintr-o copie)
+  const rez = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'includes', 'class-gi-rezervari.php'), 'utf8');
+  const mPhp = rez.match(/preg_match\('\/(adul[^']*)\/iu', \$label\)/);
+  const reAd = mPhp ? new RegExp(mPhp[1].replace(/\\\\/g, '\\'), 'i') : null;
+  ok(!!reAd && ['Adulți', 'Adulți (de la 14 ani)', 'Persoane de la 14 ani', 'Persoane  de la 14 ani', 'Adults'].every((l) => reAd.test(l)) && ['Copii sub 14 ani (gratuit)', 'Copii', 'Check-in', 'Sosire', 'Plecare'].every((l) => !reAd.test(l)), 'fișa de cazare: eticheta „Adulți” și „Persoane de la 14 ani” se recunosc ca număr de adulți, „Copii sub 14 ani” nu' + (reAd ? ' (' + reAd + ')' : ' (expresia nu s-a găsit în cod)'));
+  const prod = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'assets', 'js', 'produs.js'), 'utf8');
+  const mJs = prod.match(/\/(adul[^\/]*)\/i\.test\(first\)/);
+  const reJs = mJs ? new RegExp(mJs[1], 'i') : null;
+  ok(!!reJs && ['Adulți', 'Persoane de la 14 ani'].every((l) => reJs.test(l)) && ['Copii sub 14 ani', 'Copii'].every((l) => !reJs.test(l)) && /Alege numărul de persoane de la 14 ani/.test(prod), 'formularul produsului: mesajul „Alege numărul de persoane de la 14 ani” apare pentru „Adulți” și „Persoane de la 14 ani”, nu pentru „Copii”');
 
   // Nicio urmă din prețurile vechi, pe nicio pagină (text, JSON-LD, meta)
   for (const [name, x] of [['prima pagină', hub], ['Glamping', gl], ['Bungalow', bg], ['Camping', cp]]) {

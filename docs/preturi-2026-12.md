@@ -1,6 +1,6 @@
 # Prețurile de cazare: majorare cu 10% (decizia din 16.12.2026)
 
-**Cerută de proprietară (16.12.2026):** „prețurile de pe site trebuiesc indexate cu 10%”, apoi: rotunjit **la 5 lei**; se aplică **cât mai repede** („o să avem o promoție early booking”); se măresc **numai prețurile de cazare**. Versiunea pluginului: **1.11.3**.
+**Cerută de proprietară (16.12.2026), cu regula pentru copii din aceeași zi (vezi mai jos):** „prețurile de pe site trebuiesc indexate cu 10%”, apoi: rotunjit **la 5 lei**; se aplică **cât mai repede** („o să avem o promoție early booking”); se măresc **numai prețurile de cazare**. Versiunea pluginului: **1.11.3**.
 
 ## Valorile
 | Ce | Vechi | Nou (+10%, rotunjit la 5 lei) |
@@ -17,6 +17,23 @@
 Calcul: 80 → 88 → 90; 30 → 33 → 35; 195 → 214,5 → 215; 235 → 258,5 → 260; 55 → 60,5 → 60; 350 → 385; 450 → 495.
 
 **Nu se schimbă:** festivalurile și evenimentele (fără prețuri pe site, se negociază); voucherele (suma o alege proprietara la generare); garanția de 50 de lei pentru grătar, perie sau topor; tariful cu 10% mai mare la plata în locație (rămâne procent, calculat peste noul preț).
+
+## Regula pentru copii (proprietara, 16.12.2026)
+**„Gratuit sub 14 ani, peste 14 ani este preț întreg. Schimbă peste tot pe site.”** Presupunere de vegheat: „de la 14 ani” (cine a împlinit 14 ani plătește), ca în Regulament, unde „copiii sub 14 ani” sunt deja cei sub supravegherea părinților.
+
+**Schimbat în 1.11.3 (Camping, singura ofertă cu preț pe persoană):**
+- cardul de pe prima pagină: „90 lei loc + 35 lei / persoană de la 14 ani, pe noapte”;
+- banda de sus de pe pagina Camping: „… plus 35 lei pe persoană de la 14 ani”;
+- tabelul de prețuri: rândul „Pentru fiecare persoană de la 14 ani” (35 lei) și, în textul de deasupra, „Copiii sub 14 ani sunt gratuiți”;
+- întrebarea „Cât costă o noapte?”: „… 35 lei pe noapte pentru fiecare persoană de la 14 ani. Copiii sub 14 ani nu plătesc. De exemplu, o noapte pentru două persoane de la 14 ani costă 160 lei.”;
+- mesajul din formularul produsului: „Alege numărul de persoane de la 14 ani, ca să putem calcula rezervarea.”;
+- sursa Regulamentului (`content/pagini/regulament-politici.html` și `docs/pagini-continut.md`): paragraful nou „Copiii sub 14 ani sunt gratuiți. De la 14 ani se plătește prețul întreg, ca pentru un adult.” (după paragraful cu „Tarifele de pe site…”) și „un loc ocupat de două persoane de la 14 ani” în loc de „doi adulți”.
+
+**Glamping și Bungalow:** prețul e pe unitate (noapte), nu pe persoană; pe site nu există o regulă pe vârstă acolo, deci nu s-a atins nimic. Dacă regula contează și acolo (de exemplu pentru patul suplimentar sau al treilea oaspete), proprietara spune cum.
+
+**Pagina Regulament de pe site (în WordPress, o face proprietara):** pluginul nu schimbă paginile existente. În Pagini → Regulament & politici, la „Rezervare și anulare”, se adaugă după paragraful „Tarifele de pe site sunt pentru plata online…” paragraful „Copiii sub 14 ani sunt gratuiți. De la 14 ani se plătește prețul întreg, ca pentru un adult.”, iar la „Un cort sau o rulotă lăsate în camping fără oameni…” se scrie „două persoane de la 14 ani” în loc de „doi adulți”.
+
+**BRW (cele 2 produse de camping, Cort și Rulotă):** calculatorul are deja câmpurile „Adulți” (preț pe adult, după majorare 35 lei) și „Copii” (preț 0). Pentru regula nouă, etichetele se pot schimba în „Persoane de la 14 ani” și „Copii sub 14 ani (gratuit)”. **Pluginul recunoaște ambele variante** (fișa de cazare numără „Adulți” și „Persoane de la 14 ani” la fel, iar „Copii…” rămâne copii), deci schimbarea etichetelor poate veni înainte sau după 1.11.3. Pașii exacți: după captura proprietarei. Notă: în fișa de cazare, numărul „Adultul k din N” va include și persoanele de 14–17 ani (plătesc prețul întreg); recepția înscrie doar adulții, iar numărătoarea e orientativă.
 
 ## Unde sunt prețurile
 1. **Textele de pe site (pluginul, `includes/content.php` și `includes/offer-pages.php`):** cardurile de pe prima pagină, benzile și tabelele de prețuri, întrebările „Cât costă o noapte?” de pe Glamping, Bungalow și Camping. Se schimbă prin versiunea **1.11.3** (le instalează proprietara). Sunt „tarife orientative”.

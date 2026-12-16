@@ -170,11 +170,11 @@ const has = (t, s) => t.includes(s);
 
   // 8. Tarif camping
   const camp = await (await follow.get('/camping/')).text();
-  ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /doi adulți costă 160 lei/.test(camp) && /Pentru fiecare adult</.test(camp), 'camping: apar 90 lei (loc), 35 lei (adult) și exemplul cu 160 lei');
+  ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /două persoane de la 14 ani costă 160 lei/.test(camp) && /Pentru fiecare persoană de la 14 ani</.test(camp) && /Copiii sub 14 ani sunt gratuiți/.test(camp) && /Copiii sub 14 ani nu plătesc/.test(camp), 'camping: apar 90 lei (loc), 35 lei (persoană de la 14 ani), copiii sub 14 ani gratuit și exemplul cu 160 lei');
   const prices = (camp.match(/<dt>[^<]*<\/dt>\s*<dd>[^<]*<small>/g) || []).length;
   ok(prices === 3, 'camping: tabelul de prețuri are 3 rânduri (cort, rulotă, adult în plus), găsite: ' + prices);
   const hub = await (await follow.get('/')).text();
-  ok(/90 lei loc \+ 35 lei \/ adult, pe noapte/.test(hub), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / adult, pe noapte”');
+  ok(/90 lei loc \+ 35 lei \/ persoană de la 14 ani, pe noapte/.test(hub), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / persoană de la 14 ani, pe noapte”');
 
   // 9. Mesajul cu adulții și termenii (formularul BRW de pe live, copiat în tools/local-wp/fixtures)
   const fixture = fs.readFileSync(path.join(__dirname, 'fixtures', 'formular-camping.html'), 'utf8');
@@ -185,7 +185,7 @@ const has = (t, s) => t.includes(s);
   await fp.addScriptTag({ content: js });
   await fp.click('button[type=submit]');
   let msgs = await fp.$$eval('.gi-camp-msg', (els) => els.map((e) => e.textContent));
-  ok(msgs.length === 2 && /adulți/.test(msgs[0]) && /termenii/.test(msgs[1]), 'formular: fără adulți și fără termeni apar două mesaje vizibile (' + msgs.length + ')');
+  ok(msgs.length === 2 && /persoane de la 14 ani/.test(msgs[0]) && /termenii/.test(msgs[1]), 'formular: fără numărul de persoane (de la 14 ani) și fără termeni apar două mesaje vizibile (' + msgs.length + ')');
   ok((await fp.evaluate(() => window.__prevented)) === false, 'formular: scriptul NU oprește trimiterea (nu apelează preventDefault)');
   await fp.selectOption('select[name="ovabrw_service[]"] >> nth=0', { index: 2 });
   msgs = await fp.$$eval('.gi-camp-msg', (els) => els.length);

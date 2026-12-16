@@ -263,7 +263,7 @@ final class GI_Rezervari {
                     $out['sosire'] = self::parse_date($value);
                 } elseif (1 === preg_match('/check\s*-?\s*out|plecare|depart/i', $label) && '' === $out['plecare']) {
                     $out['plecare'] = self::parse_date($value);
-                } elseif (1 === preg_match('/adul[tțţ]|adult/iu', $label) && null === $out['adulti']) { // „Adulți” se scrie cu ț, deci „adult” singur nu l-ar prinde
+                } elseif (1 === preg_match('/adul[tțţ]|adult|persoan[eă]\s+de\s+la\s+14/iu', $label) && null === $out['adulti']) { // „Adulți” se scrie cu ț, deci „adult” singur nu l-ar prinde; din 1.11.3 eticheta poate fi și „Persoane de la 14 ani” (sub 14 ani e gratuit)
                     $out['adulti'] = (int) $value;
                 } elseif (1 === preg_match('/copi|child|minor/iu', $label) && null === $out['copii']) {
                     $out['copii'] = (int) $value;

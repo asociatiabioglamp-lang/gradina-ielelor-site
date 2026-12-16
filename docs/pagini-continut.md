@@ -294,6 +294,10 @@ Apoi, mereu vizibile: **Cine suntem** (datele firmei de pe site-ul actual) · **
 <p>Tarifele de pe site sunt pentru plata online, cu rezervarea garantată. Dacă alegi plata în locație, tariful e cu 10% mai mare, iar rezervarea nu e garantată.</p>
 <!-- /wp:paragraph -->
 
+<!-- wp:paragraph -->
+<p>Copiii sub 14 ani sunt gratuiți. De la 14 ani se plătește prețul întreg, ca pentru un adult.</p>
+<!-- /wp:paragraph -->
+
 <!-- wp:group {"className":"gi-caseta"} -->
 <div class="wp-block-group gi-caseta"><!-- wp:paragraph -->
 <p><strong>Dacă anulezi, banii nu se returnează, dar nici nu se pierd.</strong> Primești un voucher cu toată suma plătită, fără nicio reținere.</p>
@@ -347,7 +351,7 @@ Apoi, mereu vizibile: **Cine suntem** (datele firmei de pe site-ul actual) · **
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>Un cort sau o rulotă lăsate în camping fără oameni se plătesc ca un loc ocupat de doi adulți.</p>
+<p>Un cort sau o rulotă lăsate în camping fără oameni se plătesc ca un loc ocupat de două persoane de la 14 ani.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details -->
 
