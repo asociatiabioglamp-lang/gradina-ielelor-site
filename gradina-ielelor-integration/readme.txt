@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.11.2
+Stable tag: 1.11.3
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,9 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.11.3 =
+* Prețurile de cazare de pe site, mărite cu 10% și rotunjite la 5 lei (decizia proprietarei, 16.12.2026): Camping 90 lei locul de cort sau de rulotă + 35 lei pe adult (doi adulți, o noapte: 160 lei); Glamping de la 215 lei în timpul săptămânii, 260 lei vineri și sâmbătă, pat suplimentar 60 lei; Bungalow de la 385 lei, 495 lei vineri și sâmbătă. Schimbate peste tot unde apar: cardurile și rândurile de preț de pe prima pagină, paginile Glamping, Camping și Bungalow și întrebările „Cât costă o noapte?”. Prețul real rămâne cel din BRW (produsele), care se schimbă în aceeași zi, de către proprietară; tariful cu 10% mai mare la plata în locație rămâne neschimbat, calculat peste noul preț.
 
 = 1.11.2 =
 * Pagina unui loc din Grădină (copac, plantă, deschisă din codul QR sau din căutări): sub text apare invitația „Vino să vezi Grădina pe viu” (unde suntem, cum se poate rămâne peste noapte), cu butonul „Verifică disponibilitatea” și linkul „Cum e în Grădină”. Sezonul se spune numai când Camping, Glamping și Bungalow au același sezon în Setări. Cine a scanat codul QR din teren vede „Rămâi mai mult în Grădină”, fără link spre Despre noi. Invitația nu apare când pagina e deschisă din plată, nu se printează, iar butonul fix „Rezervă” de pe telefon se retrage cât timp invitația e pe ecran.

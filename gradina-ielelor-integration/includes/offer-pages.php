@@ -85,7 +85,7 @@ function gi_offer_pages() {
             array('value' => '4', 'label' => 'corturi cu pat'),
             array('value' => '2 + 1', 'label' => 'persoane, cu pat suplimentar'),
             array('value' => '20 min', 'label' => 'până la Transfăgărășan'),
-            array('value' => 'de la 195 lei', 'label' => 'pe noapte'),
+            array('value' => 'de la 215 lei', 'label' => 'pe noapte'),
         ),
         'story' => array(
             'eyebrow' => 'Cum e să dormi aici',
@@ -127,9 +127,9 @@ function gi_offer_pages() {
             'text' => 'Prețul final îl vezi când alegi datele, înainte să plătești.',
             'unit' => '/ noapte',
             'rows' => array(
-                array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 195 lei'),
-                array('label' => 'Vineri și sâmbătă', 'value' => '235 lei'),
-                array('label' => 'Pat suplimentar', 'value' => '55 lei'),
+                array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 215 lei'),
+                array('label' => 'Vineri și sâmbătă', 'value' => '260 lei'),
+                array('label' => 'Pat suplimentar', 'value' => '60 lei'),
             ),
         ),
         'notes' => array(
@@ -144,7 +144,7 @@ function gi_offer_pages() {
             array('q' => 'Câte persoane încap într-un cort?', 'a' => 'Două persoane. Dacă mai vine cineva, poți adăuga un pat suplimentar când faci rezervarea.'),
             array('q' => 'Baia e în cort?', 'a' => 'Nu, băile sunt comune: opt dușuri publice cu apă caldă, disponibile oricând, și douăsprezece toalete publice. Baie proprie, cu toaletă și duș, au doar bungalow-urile. Dacă vrei baie proprie, alege un bungalow.'),
             array('q' => 'Am curent și internet?', 'a' => 'Da. Domeniul funcționează pe energie proprie, solară și GPL, așa că ai curent, apă caldă și internet. Lasă acasă doar aparatele electrice mari.'),
-            array('q' => 'Cât costă o noapte?', 'a' => 'De la 195 lei în timpul săptămânii și 235 lei vineri și sâmbătă. Patul suplimentar costă 55 lei pe noapte. Prețul final îl vezi când alegi datele.'),
+            array('q' => 'Cât costă o noapte?', 'a' => 'De la 215 lei în timpul săptămânii și 260 lei vineri și sâmbătă. Patul suplimentar costă 60 lei pe noapte. Prețul final îl vezi când alegi datele.'),
         ),
         'closing' => array('title' => 'Gata de o noapte', 'title_em' => 'sub cerul Făgărașului?', 'image' => 'closing-glamping-platforme-1280.webp'),
         'seo' => array(
@@ -170,7 +170,7 @@ function gi_offer_pages() {
             array('value' => '4', 'label' => 'bungalow-uri, fiecare cu baie și duș propriu'),
             array('value' => '8.000 mp', 'label' => 'lacul mare, în care se înoată'),
             array('value' => '20 min', 'label' => 'până la Transfăgărășan'),
-            array('value' => 'de la 350 lei', 'label' => 'pe noapte'),
+            array('value' => 'de la 385 lei', 'label' => 'pe noapte'),
         ),
         'story' => array(
             'eyebrow' => 'Cum e să stai aici',
@@ -221,8 +221,8 @@ function gi_offer_pages() {
             'text' => 'Prețul final îl vezi când alegi datele, înainte să plătești.',
             'unit' => '/ noapte',
             'rows' => array(
-                array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 350 lei'),
-                array('label' => 'Vineri și sâmbătă', 'value' => '450 lei'),
+                array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 385 lei'),
+                array('label' => 'Vineri și sâmbătă', 'value' => '495 lei'),
             ),
         ),
         'notes' => array(
@@ -236,7 +236,7 @@ function gi_offer_pages() {
             array('q' => 'Am acces la lac?', 'a' => 'Da. Bungalow-urile au o zonă privată în Grădină, cu acces privat la lac, plus terasa proprie pe malul lacului.'),
             array('q' => 'Pot să gătesc?', 'a' => 'Da, în cele două bucătării comune ale Grădinii. Sunt la dispoziția tuturor oaspeților.'),
             array('q' => 'Am curent și internet?', 'a' => 'Da. Domeniul funcționează pe energie proprie, solară și GPL, așa că ai curent, apă caldă și internet. Lasă acasă doar aparatele electrice mari.'),
-            array('q' => 'Cât costă o noapte?', 'a' => 'De la 350 lei în timpul săptămânii și 450 lei vineri și sâmbătă. Prețul final îl vezi când alegi datele.'),
+            array('q' => 'Cât costă o noapte?', 'a' => 'De la 385 lei în timpul săptămânii și 495 lei vineri și sâmbătă. Prețul final îl vezi când alegi datele.'),
         ),
         'closing' => array('title' => 'Gata de o noapte', 'title_em' => 'pe malul lacului?', 'image' => 'closing-bungalow-sori-1280.webp'),
         'seo' => array(
@@ -267,7 +267,7 @@ function gi_offer_pages() {
             array('value' => '2', 'label' => 'lacuri, unul în care se înoată'),
             array('value' => '8', 'label' => 'dușuri publice, cu apă caldă non-stop'),
             array('value' => '20 min', 'label' => 'până la Transfăgărășan'),
-            array('value' => '80 lei', 'label' => 'pe noapte, locul de cort sau rulotă, plus 30 lei pe adult'),
+            array('value' => '90 lei', 'label' => 'pe noapte, locul de cort sau rulotă, plus 35 lei pe adult'),
         ),
         'story' => array(
             'eyebrow' => 'Cum e să stai aici',
@@ -319,9 +319,9 @@ function gi_offer_pages() {
             'text' => 'Prețul final îl vezi când alegi datele, înainte să plătești.',
             'unit' => '/ noapte',
             'rows' => array(
-                array('label' => 'Loc de cort', 'value' => '80 lei'),
-                array('label' => 'Loc de rulotă sau autorulotă', 'value' => '80 lei'),
-                array('label' => 'Pentru fiecare adult', 'value' => '30 lei'),
+                array('label' => 'Loc de cort', 'value' => '90 lei'),
+                array('label' => 'Loc de rulotă sau autorulotă', 'value' => '90 lei'),
+                array('label' => 'Pentru fiecare adult', 'value' => '35 lei'),
             ),
         ),
         'notes' => array(
@@ -336,7 +336,7 @@ function gi_offer_pages() {
             array('q' => 'Am curent și internet?', 'a' => 'La locul rulotei nu e curent. În spațiile comune îți poți încărca telefonul și laptopul. Wi-Fi ai în zona teraselor și în zonele marcate. La dușuri e apă caldă non-stop. Domeniul funcționează pe energie proprie, solară și GPL, așa că lasă acasă electrocasnicele mari.'),
             array('q' => 'Ce pot face prin zonă?', 'a' => 'Transfăgărășanul e la circa 20 de minute, iar Mănăstirea Brâncoveanu e chiar în Sâmbăta de Sus. Prin satele de sub munte găsești drumuri de țară bune de bicicletă și producători locali.'),
             array('q' => 'Trebuie să rezerv din timp?', 'a' => 'Îți recomandăm, mai ales pentru weekendurile de vară și cât timp e deschis Transfăgărășanul.'),
-            array('q' => 'Cât costă o noapte?', 'a' => 'Locul de cort sau de rulotă costă 80 lei pe noapte, la care se adaugă 30 lei pe noapte pentru fiecare adult. De exemplu, o noapte pentru doi adulți costă 140 lei. Prețul final îl vezi când alegi datele și numărul de persoane.'),
+            array('q' => 'Cât costă o noapte?', 'a' => 'Locul de cort sau de rulotă costă 90 lei pe noapte, la care se adaugă 35 lei pe noapte pentru fiecare adult. De exemplu, o noapte pentru doi adulți costă 160 lei. Prețul final îl vezi când alegi datele și numărul de persoane.'),
         ),
         'closing' => array('title' => 'Gata de o noapte', 'title_em' => 'la cort sau în rulotă, sub Făgăraș?', 'image' => 'closing-camping-munti-1600.webp'),
         'seo' => array(

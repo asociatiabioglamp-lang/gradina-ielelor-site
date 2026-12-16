@@ -81,6 +81,10 @@ NODE_PATH="$(npm root -g):<folder>/node_modules" GI_PHP_LOG=<wp>/wp-content/gi-p
 
 ## Testul cookie-urilor (pluginul 1.9.0)
 `test-1-9-0.js` verifică bannerul de cookie-uri (prima vizită, „Refuz”, „Statistici”, retragerea, cookie vechi sau stricat, tastatura, telefonul), faptul că Tag Manager nu se încarcă înainte de acord și se încarcă după, ordinea din `dataLayer`, plasa de siguranță pentru codurile vechi (Facebook, TikTok, Analytics, Tag Manager), HTML-ul identic pentru toți (cache), Zona echipei fără banner și setările. Are nevoie de `mu-plugins/gi-test-1-9-0.php`. Cererile către Google, Facebook și TikTok sunt interceptate: nu pleacă nimic în afară. NUMAI LOCAL (se autentifică cu admin/password și schimbă opțiunile pluginului; la sfârșit le pune la valorile implicite).
+
+`test-1-11-2.js` verifică invitația „Vino să vezi Grădina pe viu” de pe pagina unui loc din Grădină: ordinea (după text, înaintea „Mai multe de văzut”), sezonul (numai când Camping, Glamping și Bungalow au același, un singur punct, text scris ca text, nu ca HTML), varianta pentru cine vine din codul QR (`utm_source=qr`), absența din plată (`?din=plata`) și la printare, pe 5 ecrane (lățimea coloanei de text, butoane ≥ 44 px) și proba butonului fix „Rezervă” cu și fără atributul `data-gi-book`. Are nevoie de `mu-plugins/gi-test-1-10-0.php` și `gi-test-1-11-2.php` (numai local). Variabile: `GI_BASE`, `GI_PHP_LOG`, `GI_SHOTS`.
+
+`test-1-11-3.js` verifică prețurile de cazare de pe site (mărite cu 10%, rotunjite la 5 lei, 16.12.2026): fiecare preț nou apare unde trebuie (cardurile de pe prima pagină, tabelele și întrebările „Cât costă o noapte?” de pe Glamping, Bungalow, Camping, exemplul 90 + 2 × 35 = 160), niciun preț vechi nu mai apare (nici cu „de lei”, „RON” sau spațiu fix, nici în JSON-LD), garanția de 50 de lei și „cu 10% mai mare” din Regulament rămân neatinse, scanare a codului sursă, versiunea. La o nouă indexare, se actualizează tabelul de valori din test. Variabile: `GI_BASE`, `GI_PHP_LOG`.
 ```
 GI_BASE=http://127.0.0.1:9400 GI_PHP_LOG=<wp>/wp-content/gi-php-errors.log GI_SHOTS=<folder capturi> NODE_PATH=$(npm root -g) node tools/local-wp/test-1-9-0.js
 ```

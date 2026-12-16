@@ -17,6 +17,8 @@ function ok(condition, text) {
 const has = (t, s) => t.includes(s);
 
 (async () => {
+  // Produsul de probă „Rezervare de probă” (îl pune gi-local-setup.php): numărul lui diferă de la o instalare locală la alta, deci îl căutăm după nume.
+  const PID = await (async () => { const r = await fetch(BASE + '/?post_type=product&name=rezervare-de-proba'); const m = (await r.text()).match(/postid-(\d+)/); return m ? m[1] : '30'; })();
   const follow = await request.newContext({ baseURL: BASE });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
@@ -45,13 +47,13 @@ const has = (t, s) => t.includes(s);
   if (termsPages[0]) { await adm.request.put(BASE + '/wp-json/wc/v3/settings/advanced/woocommerce_terms_page_id', { headers: H, data: { value: String(termsPages[0].id) } }); }
 
   // 1. Coș
-  await page.goto(BASE + '/?add-to-cart=30', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/?add-to-cart=' + PID, { waitUntil: 'networkidle' });
   await page.goto(BASE + '/cart/', { waitUntil: 'networkidle' });
   let t = await text();
   ok(['Totalul rezervării', 'Continuă spre plată', 'Actualizează coșul', 'Aplică codul', 'Preț'].every((s) => has(t, s)), 'coș: „Totalul rezervării”, „Continuă spre plată”, „Actualizează coșul”, „Aplică codul”, „Preț”');
   ok(!/Cart totals|Proceed to checkout|Update cart|Apply coupon/.test(t), 'coș: nu mai apar „Cart totals”, „Proceed to checkout”, „Update cart”, „Apply coupon”');
 
-  await page.goto(BASE + '/?add-to-cart=30', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/?add-to-cart=' + PID, { waitUntil: 'networkidle' });
   await page.goto(BASE + '/cart/', { waitUntil: 'networkidle' });
   const added = await text();
   ok(/a fost adăugat în coș/.test(added) && !/has been added to your cart/.test(added), 'adăugare în coș: mesajul „… a fost adăugat în coș” e în română');
@@ -168,11 +170,11 @@ const has = (t, s) => t.includes(s);
 
   // 8. Tarif camping
   const camp = await (await follow.get('/camping/')).text();
-  ok(/30 lei/.test(camp) && /80 lei/.test(camp) && /doi adulți costă 140 lei/.test(camp) && /Pentru fiecare adult</.test(camp), 'camping: apar 80 lei (loc), 30 lei (adult) și exemplul cu 140 lei');
+  ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /doi adulți costă 160 lei/.test(camp) && /Pentru fiecare adult</.test(camp), 'camping: apar 90 lei (loc), 35 lei (adult) și exemplul cu 160 lei');
   const prices = (camp.match(/<dt>[^<]*<\/dt>\s*<dd>[^<]*<small>/g) || []).length;
   ok(prices === 3, 'camping: tabelul de prețuri are 3 rânduri (cort, rulotă, adult în plus), găsite: ' + prices);
   const hub = await (await follow.get('/')).text();
-  ok(/80 lei loc \+ 30 lei \/ adult, pe noapte/.test(hub), 'prima pagină: cardul Camping spune „80 lei loc + 30 lei / adult, pe noapte”');
+  ok(/90 lei loc \+ 35 lei \/ adult, pe noapte/.test(hub), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / adult, pe noapte”');
 
   // 9. Mesajul cu adulții și termenii (formularul BRW de pe live, copiat în tools/local-wp/fixtures)
   const fixture = fs.readFileSync(path.join(__dirname, 'fixtures', 'formular-camping.html'), 'utf8');
