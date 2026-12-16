@@ -48,6 +48,7 @@ if (!defined('ABSPATH')) {
                     </div>
                     <p>Alege experiența și datele. Vezi pe loc ce e liber și cât costă, înainte să plătești.</p>
                 </div>
+                <?php echo class_exists('GI_Early_Booking') ? GI_Early_Booking::band_for_home() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- banda early booking (1.11.4), escapată în clasă; goală când e oprită ?>
                 <div class="booking-panel">
                     <?php gi_render_booking('', false); ?>
                 </div>

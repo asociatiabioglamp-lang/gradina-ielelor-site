@@ -219,6 +219,7 @@ gi_part('header');
                             <?php if ($gi_payment_note) : ?>
                                 <p class="gi-prices-note"><?php echo esc_html($gi_payment_note); ?></p>
                             <?php endif; ?>
+                            <?php echo class_exists('GI_Early_Booking') ? GI_Early_Booking::price_for_page($gi_key) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- prețul cu early booking (1.11.4), escapat în clasă; gol când e oprit ?>
                         </div>
                         <dl class="gi-price-list">
                             <?php foreach ($gi_page['prices']['rows'] as $gi_price) : ?>

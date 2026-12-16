@@ -3,7 +3,7 @@ Contributors: gradina-ielelor
 Tags: one-page, woocommerce, booking, ovabrw, seo
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.11.3
+Stable tag: 1.11.4
 License: GPLv2 or later
 
 Template-uri server-side pentru pagina principală (hub de rezervare) și paginile dedicate ofertelor Grădina Ielelor, cu WooCommerce + OVABRW drept singur motor de rezervări.
@@ -40,6 +40,12 @@ Nu. Constanta GI_REACT_DEMO_ENABLED este false, bundle-ul React nu este inclus, 
 Nu. Template-ul se aplică numai paginii selectate. Dezinstalarea șterge numai opțiunile acestui plugin.
 
 == Changelog ==
+
+= 1.11.4 =
+* Early booking 2027 (decizia proprietarei, 16.12.2026), oprit implicit, pornit din Setări → Early booking: reducere după ziua rezervării, ora României (−25% până pe 15 ianuarie 2027, −20% până pe 15 februarie, −15% până pe 15 martie; de pe 16 martie nimic), pentru sejururile cu toate nopțile între 1 mai și 30 septembrie 2027, la toate cazările (Glamping, Bungalow, Camping, Rulote), numai la plata online. Apare singură în coș și la finalizare, fără cod, ca rând separat „Early booking 2027 (−25%)”; totalul redus ajunge la plată și în comandă (cu treapta și momentul rezervării). Mesaje în coș când nu se aplică (noapte în afara sezonului, plata în locație, alt cod de reducere).
+* Voucherele din Zona echipei se cumulează (implicit DA): întâi reducerea procentuală, apoi voucherul scade din suma rămasă, ca mijloc de plată; diferența unui voucher mai mare decât suma rămasă nu se păstrează (o singură folosire), iar coșul o spune înainte de plată. Alte coduri WooCommerce: setare separată, implicit NU.
+* Banda de pe prima pagină, deasupra căutării (textul se schimbă singur la fiecare treaptă și dispare după 15 martie), prețul cu reducere lângă prețurile de pe Glamping, Bungalow și Camping, și condițiile „Oferte 2027” pentru „Regulament & politici”. Coduri scurte: [gi_early_booking_banda], [gi_early_booking_pret tip="glamping|bungalow|camping"], [gi_oferte_2027]. Memoria LiteSpeed expiră la schimbarea treptei.
+* Conține 1.11.3 (prețurile +10% și regula pentru copii), încă neinstalată. Ramura rezervari-panou-1-12-0 trebuie rebazată peste aceasta înainte de instalare. Detalii: docs/early-booking.md.
 
 = 1.11.3 =
 * Prețurile de cazare de pe site, mărite cu 10% și rotunjite la 5 lei (decizia proprietarei, 16.12.2026): Camping 90 lei locul de cort sau de rulotă + 35 lei pe persoană de la 14 ani (două persoane, o noapte: 160 lei); Glamping de la 215 lei în timpul săptămânii, 260 lei vineri și sâmbătă, pat suplimentar 60 lei; Bungalow de la 385 lei, 495 lei vineri și sâmbătă. Schimbate peste tot unde apar: cardurile și rândurile de preț de pe prima pagină, paginile Glamping, Camping și Bungalow și întrebările „Cât costă o noapte?”. Prețul real rămâne cel din BRW (produsele), care se schimbă în aceeași zi, de către proprietară; tariful cu 10% mai mare la plata în locație rămâne neschimbat, calculat peste noul preț.
