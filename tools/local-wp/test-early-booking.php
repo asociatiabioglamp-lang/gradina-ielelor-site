@@ -103,6 +103,16 @@ $d = GI_Early_Booking::defaults();
 $ok(0 === $d['enabled'] && 1 === $d['stack_vouchers'] && 0 === $d['stack_coupons'], 'implicit: OPRIT; voucherele din Zona echipei se cumulează; alte cupoane nu');
 
 // Formatul sumelor
+$ok(GI_Early_Booking::plain_amount(1250) === '1250' && GI_Early_Booking::plain_amount(67.5) === '67,50' && GI_Early_Booking::plain_amount(215) === '215', 'câmpurile din Setări: 1250 · 67,50 · 215 (fără separator de mii)');
+$pa = array('1250' => 1250.0, '1.250' => 1250.0, '1 250' => 1250.0, '1.250,50' => 1250.5, '67,50' => 67.5, '67.50' => 67.5, '67,5' => 67.5, '0' => 0.0, 'abc' => null, '-5' => null, '1,2,3' => null, '' => null);
+$pa_ok = true;
+foreach ($pa as $in => $want) {
+    $got = GI_Early_Booking::parse_amount((string) $in);
+    if (null === $want ? null !== $got : (null === $got || abs($got - $want) > 0.001)) { $pa_ok = false; echo "  parse_amount('$in') = " . var_export($got, true) . "\n"; }
+}
+$ok($pa_ok, 'sume scrise de om: 1250, 1.250, 1 250, 1.250,50, 67,50, 67.50; respinse: abc, -5, 1,2,3, gol');
+$prev = GI_Early_Booking::sanitize(array('_form' => 1, 'prices' => array('bungalow_weekend' => GI_Early_Booking::plain_amount(1250))));
+$ok(abs($prev['prices']['bungalow_weekend'] - 1250) < 0.001, 'un preț de 1250 lei afișat în câmp și salvat din nou rămâne 1250');
 $ok(GI_Early_Booking::money(146.25) === '146,25' && GI_Early_Booking::money(195) === '195' && GI_Early_Booking::money(67.5) === '67,50' && GI_Early_Booking::money(1250) === '1.250', 'sume: 146,25 · 195 · 67,50 · 1.250');
 $ok(GI_Early_Booking::label(25) === 'Early booking 2027 (−25%)', 'eticheta din coș: „Early booking 2027 (−25%)”');
 

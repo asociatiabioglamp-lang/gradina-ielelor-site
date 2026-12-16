@@ -44,6 +44,8 @@ final class GI_Early_Booking {
     private static $discounts = null;
     private static $memo = array();
     private static $styles_done = false;
+    /** Metoda de plată trimisă la finalizarea prin Store API (pagina cu blocuri), unde sesiunea nu o are încă. */
+    private static $request_method = null;
 
     public static function init() {
         add_action('admin_init', array(__CLASS__, 'register'));
@@ -58,6 +60,7 @@ final class GI_Early_Booking {
         add_action('woocommerce_review_order_before_order_total', array(__CLASS__, 'notice_row'));
         add_action('woocommerce_checkout_create_order_fee_item', array(__CLASS__, 'remember_on_order'), 10, 4);
         add_action('wp_enqueue_scripts', array(__CLASS__, 'checkout_refresh'), 21);
+        add_filter('rest_pre_dispatch', array(__CLASS__, 'store_api_method'), 5, 3);
 
         add_shortcode('gi_early_booking_banda', array(__CLASS__, 'shortcode_band'));
         add_shortcode('gi_early_booking_pret', array(__CLASS__, 'shortcode_price'));
@@ -244,9 +247,9 @@ final class GI_Early_Booking {
                 if (!isset($in['prices'][$k])) {
                     continue;
                 }
-                $raw = trim(str_replace(',', '.', wp_unslash((string) $in['prices'][$k])));
-                if (is_numeric($raw) && (float) $raw >= 0) {
-                    $out['prices'][$k] = round((float) $raw, 2);
+                $raw = self::parse_amount(wp_unslash((string) $in['prices'][$k]));
+                if (null !== $raw && $raw >= 0) {
+                    $out['prices'][$k] = round($raw, 2);
                 } else {
                     $err('gi_eb_price_' . $k, 'Un preț de referință nu e un număr și nu s-a schimbat.');
                 }
@@ -374,6 +377,22 @@ final class GI_Early_Booking {
     public static function money($value) {
         $v = round((float) $value, 2);
         return abs($v - round($v)) < 0.005 ? number_format($v, 0, ',', '.') : number_format($v, 2, ',', '.');
+    }
+
+    /** Sumă pentru un câmp din Setări, fără separator de mii: „1250”, „67,50”. */
+    public static function plain_amount($value) {
+        $v = round((float) $value, 2);
+        return abs($v - round($v)) < 0.005 ? (string) (int) round($v) : number_format($v, 2, ',', '');
+    }
+
+    /** Citește o sumă scrisă de om: „1250”, „1.250”, „1 250”, „67,50”, „67.50”, „1.250,50”. Altceva: null. */
+    public static function parse_amount($raw) {
+        $t = str_replace(array(' ', "\xc2\xa0"), '', trim((string) $raw));
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/', $t)) {
+            $t = str_replace('.', '', $t); // puncte = separatori de mii
+        }
+        $t = str_replace(',', '.', $t);
+        return preg_match('/^\d+(\.\d{1,2})?$/', $t) ? (float) $t : null;
     }
 
     public static function pct($value) {
@@ -516,8 +535,25 @@ final class GI_Early_Booking {
     }
 
     /** Metoda de plată aleasă permite early booking? Încă nealeasă (coșul): da; la „Plasează comanda” se verifică metoda trimisă. */
+    /** Metoda de plată aleasă: cea trimisă la finalizarea prin Store API, altfel cea din sesiune (pagina clasică). */
+    public static function chosen_method() {
+        if (null !== self::$request_method) {
+            return self::$request_method;
+        }
+        return (function_exists('WC') && WC()->session) ? (string) WC()->session->get('chosen_payment_method') : '';
+    }
+
+    /** Finalizarea prin Store API (pagina cu blocuri sau o cerere directă): reducerea urmează metoda de plată trimisă în cerere. */
+    public static function store_api_method($result, $server, $request) {
+        if ($request instanceof WP_REST_Request && 'POST' === $request->get_method() && preg_match('#^/wc/store(?:/v\d+)?/checkout/?$#', (string) $request->get_route())) {
+            self::$request_method = sanitize_key((string) $request->get_param('payment_method'));
+            self::$memo = array();
+        }
+        return $result;
+    }
+
     public static function payment_ok($s = null) {
-        $chosen = (function_exists('WC') && WC()->session) ? (string) WC()->session->get('chosen_payment_method') : '';
+        $chosen = self::chosen_method();
         if ('' === $chosen) {
             return true;
         }
@@ -547,7 +583,7 @@ final class GI_Early_Booking {
             return $state;
         }
         $coupons = array_map('strval', (array) $cart->get_applied_coupons());
-        $chosen = (function_exists('WC') && WC()->session) ? (string) WC()->session->get('chosen_payment_method') : '';
+        $chosen = self::chosen_method();
         $fingerprint = array($tier['index'], $coupons, $chosen, $s);
         foreach ($cart->get_cart() as $key => $item) {
             $fingerprint[] = array($key, isset($item['line_subtotal']) ? (string) $item['line_subtotal'] : '', isset($item['product_id']) ? (int) $item['product_id'] : 0);
@@ -586,12 +622,24 @@ final class GI_Early_Booking {
         }
         $state['payment_blocked'] = !self::payment_ok($s);
         if ($state['items'] && !$state['blocked_coupons'] && !$state['payment_blocked']) {
-            $decimals = function_exists('wc_get_price_decimals') ? wc_get_price_decimals() : 2;
-            $state['amount'] = round($state['base'] * $tier['percent'] / 100, $decimals);
+            // pe fiecare rând, rotunjit ca plafonul voucherului: un voucher cât prețul lasă exact 0 de plată
+            foreach ($state['items'] as $price) {
+                $state['amount'] += self::line_discount($price, $tier['percent']);
+            }
+            $state['amount'] = round($state['amount'], self::decimals());
             $state['applies'] = $state['amount'] > 0;
         }
         self::$memo[$memo_key] = $state;
         return $state;
+    }
+
+    private static function decimals() {
+        return function_exists('wc_get_price_decimals') ? (int) wc_get_price_decimals() : 2;
+    }
+
+    /** Reducerea pe un rând de cazare, rotunjită la bani. */
+    private static function line_discount($price, $percent) {
+        return round((float) $price * (float) $percent / 100, self::decimals());
     }
 
     /** Rândul „Early booking 2027 (−25%)” în coș și la plată. */
@@ -648,8 +696,8 @@ final class GI_Early_Booking {
             }
             $already = (float) self::$discounts->get_discount($key, false);
         }
-        $room = floor($price * (1 - $p) * 100) / 100 - $already;
-        return max(0, min((float) $discount, round($room, 2)));
+        $room = $price - self::line_discount($price, $state['tier']['percent']) - $already;
+        return max(0, min((float) $discount, round($room, self::decimals())));
     }
 
     /** Sub rândurile coșului: de ce nu se aplică early booking-ul (sau cât se folosește dintr-un voucher). */
@@ -747,8 +795,14 @@ final class GI_Early_Booking {
     /** Memoria de pagină (LiteSpeed Cache) nu păstrează pagina după schimbarea treptei. */
     private static function cache_hint($s) {
         $next = self::next_change($s);
-        if ($next > 0) {
-            do_action('litespeed_control_set_ttl', max(60, $next - self::now()));
+        if ($next <= 0) {
+            return;
+        }
+        // numai scurtează memoria (niciodată peste durata obișnuită din LiteSpeed, implicit 7 zile)
+        $default = (int) get_option('litespeed.conf.cache-ttl_pub', 604800);
+        $left = max(60, $next - self::now());
+        if ($default <= 0 || $left < $default) {
+            do_action('litespeed_control_set_ttl', $left);
         }
     }
 
@@ -1102,9 +1156,9 @@ final class GI_Early_Booking {
                         <td>
                             <?php foreach ($price_labels as $k => $label) : ?>
                                 <label style="display:inline-block;min-width:290px;margin:3px 0;"><?php echo esc_html($label); ?>:</label>
-                                <input class="small-text" type="text" inputmode="decimal" name="<?php echo esc_attr($opt); ?>[prices][<?php echo esc_attr($k); ?>]" value="<?php echo esc_attr(self::money($s['prices'][$k])); ?>"><br>
+                                <input class="small-text" type="text" inputmode="decimal" name="<?php echo esc_attr($opt); ?>[prices][<?php echo esc_attr($k); ?>]" value="<?php echo esc_attr(self::plain_amount($s['prices'][$k])); ?>"><br>
                             <?php endforeach; ?>
-                            <p class="description">Numai pentru textul de pe paginile ofertelor („… în loc de 215 și 260 lei”). Reducerea din coș se calculează din prețul real din BRW, nu din aceste cifre. Trebuie să fie prețurile afișate pe site înainte de campanie.</p>
+                            <p class="description">Numai pentru textul de pe paginile ofertelor („… în loc de 215 și 260 lei”). Reducerea din coș se calculează din prețul real din BRW, nu din aceste cifre. Trebuie să fie prețurile afișate pe site înainte de campanie.<br><strong>Atenție:</strong> la o reducere anunțată, prețul „în loc de” trebuie, de regulă, să fie cel mai mic preț afișat în ultimele 30 de zile. Dacă prețurile au crescut de curând (1.11.3, decembrie 2026), întreabă juristul înainte de pornire.</p>
                         </td>
                     </tr>
                 </table>

@@ -26,6 +26,7 @@ async function state(page) {
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  await ctx.addCookies([{ name: 'gi_consent', value: '1%3A0%3A0', url: BASE }]); // alegerea de cookie-uri făcută (1.11.x): bannerul nu acoperă butonul „Plasează comanda”
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
 

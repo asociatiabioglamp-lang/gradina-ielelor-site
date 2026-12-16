@@ -22,6 +22,8 @@
 
 **Prețurile de referință** (215 / 260 / pat 60; 385 / 495; camping 90 + 35) sunt cele din 1.11.3 și se schimbă din Setări. Sunt numai pentru textul de pe pagini: reducerea din coș se calculează din prețul real BRW.
 
+**De întrebat juristul înainte de pornire:** la o reducere anunțată, prețul „în loc de” trebuie, de regulă, să fie cel mai mic preț practicat în ultimele 30 de zile. Dacă 1.11.3 (prețurile +10%) și early booking-ul pornesc aproape în aceeași zi, cel mai mic preț din ultimele 30 de zile e cel vechi (195 / 235 / pat 55; 350 / 450; camping 80 + 30), iar față de el reducerea reală la −25% e de aproximativ 17%. Variante, după răspunsul juristului: (1) se pornește așa; (2) se schimbă formularea, după cum spune juristul (de exemplu, fără „în loc de” pe paginile ofertelor: se debifează „Prețul pe paginile ofertelor”). Prețurile de referință din Setări nu se pun pe cele vechi: din ele se calculează și prețul „plătești … lei”, care trebuie să fie cel din coș. Ecranul Setări → Early booking are același avertisment lângă prețurile de referință.
+
 ## Voucherele și alte coduri (decizia din 16.12.2026)
 - **Voucherele din Zona echipei** (de la anulări și de la premii) **se cumulează**: setarea e implicit **DA**.
 - **Ordinea:** întâi reducerea procentuală la prețul cazării, apoi voucherul se scade din suma rămasă de plată, ca mijloc de plată. În cod: reducerea se calculează din prețul întreg, iar voucherul e limitat la ce a rămas de plată pe cazare. Un voucher procentual (rar) se aplică la prețul deja redus. Pe ecran, WooCommerce arată rândul voucherului înaintea rândului de early booking (ordinea rândurilor e fixă în șablon), dar sumele urmează ordinea proprietarei.
@@ -35,7 +37,7 @@ Pornit / oprit; numele (eticheta din coș); prima zi a ofertei (opțional); trep
 Rândul de reducere (taxă negativă, fără TVA), cu numele „Early booking 2027 (−25%)”, și meta `_gi_early_booking` pe rând și pe comandă: procentul, ultima zi a treptei, momentul rezervării (ora României), baza și reducerea. Totalul comenzii, cel trimis la NETOPIA, e cel redus.
 
 ## Memoria paginilor (LiteSpeed)
-Pagina cu banda sau cu prețul cere LiteSpeed să o păstreze cel mult până la următoarea schimbare de treaptă. La salvarea setărilor, memoria se golește. Pentru o pagină veche ajunsă la vizitator dintr-o altă memorie, browserul ascunde banda dacă ora lui e după sfârșitul treptei. Coșul și finalizarea nu se păstrează în memorie, deci reducerea din coș e mereu cea corectă.
+Când următoarea schimbare de treaptă e mai aproape decât durata obișnuită a memoriei LiteSpeed (implicit 7 zile), pagina cu banda sau cu prețul expiră exact la schimbare; altfel rămâne durata obișnuită (nu se lungește niciodată). La salvarea setărilor, memoria se golește. Pentru o pagină veche ajunsă la vizitator dintr-o altă memorie, browserul ascunde banda dacă ora lui e după sfârșitul treptei. Coșul și finalizarea nu se păstrează în memorie, deci reducerea din coș e mereu cea corectă.
 
 ## Ce nu s-a putut încerca local
 - **BRW real** (pluginul comercial nu e local): s-a folosit un produs de probă cu datele BRW (`ovabrw_pickup_date`, `ovabrw_dropoff_date`, ca în formularul real) și varianta cu etichetele „Check in” / „Check out”. De verificat pe staging cu o rezervare reală.
@@ -43,7 +45,7 @@ Pagina cu banda sau cu prețul cere LiteSpeed să o păstreze cel mult până la
 - **NETOPIA** (sandbox pe staging) și **FGO** (oprit pe staging, are cheile reale): nu știm cum trece rândul negativ în factura FGO. De verificat la prima comandă reală sau cu suportul FGO.
 - **Auto Coupons:** nu s-a putut descărca (wordpress.org e blocat în mediul de lucru). Comportamentul e cel al cupoanelor WooCommerce obișnuite, încercat local.
 - **LiteSpeed** real: numai semnalul trimis (durata) e verificat local.
-- Coșul și finalizarea **cu blocuri** (nu cele clasice, folosite pe live de tema `giw`): reducerea merge, dar mesajele explicative apar numai pe paginile clasice.
+- Coșul și finalizarea **cu blocuri** (nu cele clasice, folosite pe live de tema `giw`): reducerea merge, dar mesajele explicative apar numai pe paginile clasice. La finalizarea prin Store API (blocuri sau o cerere directă), reducerea urmează metoda de plată trimisă în cerere: plata în locație = fără reducere (verificat local).
 
 ## Instalare
 - **1.11.4 conține 1.11.3** (prețurile +10% și regula pentru copii), care nu e încă pe live. O singură instalare le aduce pe amândouă. Prețurile din BRW se schimbă în aceeași zi (vezi `docs/preturi-2026-12.md`).

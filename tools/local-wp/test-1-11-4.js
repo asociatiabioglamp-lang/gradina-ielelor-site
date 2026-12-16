@@ -116,6 +116,12 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   const v10p = await voucher('procent', 10);
   st = await cart([BUNG]); await j('coupon&code=' + v10p); st = await j('state');
   ok(near(EB(st) ? EB(st).total : 0, -225) && near(st.coupons[0].discount, 67.5) && near(st.total, 607.5), 'voucher 10%: din prețul redus (10% din 675 = 67,50), total 607,50');
+  // rotunjirea: la −15%, pe 19 lei, un voucher de 19 lei lasă exact 0 de plată (nu 0,01)
+  await clock(RO('2027-02-20T09:00:00'));
+  const v19 = await voucher('suma', 19);
+  st = await cart([{ p: 'glamping', in: '2027-06-01', out: '2027-06-02', price: 19 }]); await j('coupon&code=' + v19); st = await j('state');
+  ok(near(EB(st) ? EB(st).total : 0, -2.85) && near(st.total, 0), 'la −15%: 19 lei − 2,85 − voucher 16,15 = exact 0 de plată (' + st.total + ')');
+  await clock(RO('2026-12-20T18:00:00'));
   await opt({ enabled: 1, stack_vouchers: 0 });
   st = await cart([BUNG]); await j('coupon&code=' + v500); st = await j('state');
   ok(!EB(st) && near(st.total, 400) && st.messages.some((m) => /nu se adaugă peste voucherul/.test(m)), 'cu „se cumulează cu voucherele” debifat: voucherul singur (total 400), clientul vede de ce');
@@ -167,8 +173,10 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   ok(bandText === 'Early booking 2027: −25% la rezervările făcute până pe 15 ianuarie, pentru sejururile dintre 1 mai și 30 septembrie 2027. Reducerea apare singură în coș. Condiții', 'banda, −25%: „' + bandText + '”');
   ok(/href="[^"]*\/regulament-politici\/#oferte-2027"/.test(band), 'banda: „Condiții” duce la Regulament, la #oferte-2027');
   ok(h.indexOf('gi-eb-band') > h.indexOf('id="rezervare"') && h.indexOf('gi-eb-band') < h.indexOf('class="booking-panel"'), 'banda e deasupra căutării (în secțiunea de rezervare, înaintea formularului)');
-  const ttl = Number((h.match(/gi-test-ttl:(\d+)/) || [])[1] || 0);
-  ok(ttl === RO('2027-01-16T00:00:00') - RO('2026-12-20T18:00:00'), 'memoria paginii (LiteSpeed) expiră exact la schimbarea treptei (' + ttl + ' s)');
+  ok(!/gi-test-ttl/.test(h), 'memoria paginii (LiteSpeed): cu 26 de zile până la schimbarea treptei, rămâne durata obișnuită (7 zile), nu se lungește');
+  await clock(RO('2027-01-12T09:00:00'));
+  const ttl = Number(((await html('/')).match(/gi-test-ttl:(\d+)/) || [])[1] || 0);
+  ok(ttl === RO('2027-01-16T00:00:00') - RO('2027-01-12T09:00:00'), 'memoria paginii (LiteSpeed): cu mai puțin de 7 zile rămase, expiră exact la schimbarea treptei (' + ttl + ' s)');
   await clock(RO('2027-01-20T09:00:00'));
   h = await html('/');
   ok(/−20% la rezervările făcute până pe 15 februarie/.test(h), 'banda se schimbă singură: −20% până pe 15 februarie');
@@ -305,6 +313,29 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   const vi = await j('couponinfo&code=' + v900b);
   ok(vi.usage === 1 && vi.status === 'folosit', 'voucherul de 900 lei e acum „folosit” (o singură folosire); cei 225 lei rămași nu se păstrează nicăieri');
 
+  // ---------- M2. Finalizare prin Store API (pagina cu blocuri sau o cerere directă) ----------
+  {
+    const wpNonce = (await (await rq.get(BASE + '/wp-admin/admin-ajax.php?action=rest-nonce')).text()).trim();
+    const H = { 'X-WP-Nonce': wpNonce };
+    const co = (await (await rq.get(BASE + '/wp-json/wp/v2/pages?slug=checkout&context=edit', { headers: H })).json())[0];
+    await rq.post(BASE + '/wp-json/wp/v2/pages/' + co.id, { headers: H, data: { content: '<!-- wp:woocommerce/checkout --><div class="wp-block-woocommerce-checkout wc-block-checkout is-loading"></div><!-- /wp:woocommerce/checkout -->' } });
+    const addr = { first_name: 'Test', last_name: 'Client', address_1: 'Strada Test 1', city: 'Brasov', state: 'BV', postcode: '500001', country: 'RO', email: 'test@example.com', phone: '0700000000' };
+    const storeCheckout = async (method) => {
+      const r0 = await rq.get(BASE + '/wp-json/wc/store/v1/cart', { headers: H });
+      const r = await rq.post(BASE + '/wp-json/wc/store/v1/checkout', { headers: { ...H, Nonce: r0.headers()['nonce'], 'Content-Type': 'application/json' }, data: JSON.stringify({ billing_address: addr, shipping_address: addr, payment_method: method }) });
+      const body = await r.json().catch(() => ({}));
+      return { status: r.status(), body, order: body.order_id ? await j('order&id=' + body.order_id) : null };
+    };
+    await cart([BUNG]); await j('pay&m=gi_test_card'); // în sesiune rămăsese plata online
+    let sr = await storeCheckout('cod');
+    ok(sr.order && near(sr.order.total, 900) && sr.order.fees.length === 0 && sr.order.payment === 'cod', 'Store API cu plata la locație (deși sesiunea spunea online): total 900, fără reducere (' + JSON.stringify(sr.order ? { total: sr.order.total, fees: sr.order.fees.length, payment: sr.order.payment } : { status: sr.status, body: JSON.stringify(sr.body).slice(0, 200) }) + ')');
+    await cart([BUNG]); await j('pay&m=cod');
+    sr = await storeCheckout('gi_test_card');
+    ok(sr.order && near(sr.order.total, 675) && sr.order.fees.length === 1 && near(sr.order.fees[0].total, -225) && sr.order.meta && Number(sr.order.meta.procent) === 25, 'Store API cu plata online (deși sesiunea spunea la locație): 675, cu rândul −225 și treapta în comandă (' + JSON.stringify(sr.order ? { total: sr.order.total, fees: sr.order.fees.map((f) => f.total) } : { status: sr.status, body: JSON.stringify(sr.body).slice(0, 200) }) + ')');
+    await j('pay&m=');
+    await rq.post(BASE + '/wp-json/wp/v2/pages/' + co.id, { headers: H, data: { content: '[woocommerce_checkout]' } });
+  }
+
   // ---------- N. Ecranul de setări ----------
   await page.goto(BASE + '/wp-admin/options-general.php?page=gi-early-booking', { waitUntil: 'networkidle' });
   let adm = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
@@ -324,6 +355,15 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   await page.waitForLoadState('networkidle');
   st = await cart([BUNG]);
   ok(!EB(st), 'debifat din formular: nicio reducere');
+  // prețuri de referință peste 1000 de lei: rămân la fel după două salvări (fără separatorul de mii în câmp)
+  const pb = 'input[name="gi_early_booking[prices][bungalow_weekend]"]';
+  await page.fill(pb, '1.250'); await page.click('#submit'); await page.waitForLoadState('networkidle');
+  const pb1 = await page.inputValue(pb);
+  await page.click('#submit'); await page.waitForLoadState('networkidle');
+  const pb2 = await page.inputValue(pb);
+  await page.fill(pb, '67,50'); await page.click('#submit'); await page.waitForLoadState('networkidle');
+  const pb3 = await page.inputValue(pb);
+  ok(pb1 === '1250' && pb2 === '1250' && pb3 === '67,50', 'preț de referință „1.250” → 1250, la a doua salvare tot 1250; „67,50” rămâne 67,50 (' + [pb1, pb2, pb3].join(' / ') + ')');
 
   // ---------- curățenie și erori PHP ----------
   await rq.get(BASE + '/?gi_eb=opt&reset=1');
