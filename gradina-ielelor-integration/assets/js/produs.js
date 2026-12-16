@@ -20,6 +20,14 @@
     return !el.disabled && el.offsetParent !== null;
   }
 
+  // Mesajul pentru un câmp obligatoriu rămas gol, după prima opțiune a listei (1.11.3):
+  // „Persoane de la 14 ani” (regula nouă de la Camping) -> numărul de persoane de la 14 ani; „Adulți” (eticheta veche, ca până acum) -> numărul de adulți; orice alt câmp (alt produs) -> mesajul general, ca înainte.
+  function messageFor(first) {
+    if (/persoan[eă]\s+de\s+la\s+14/i.test(first)) { return 'Alege numărul de persoane de la 14 ani, ca să putem calcula rezervarea.'; }
+    if (/adul/i.test(first)) { return 'Alege numărul de adulți, ca să putem calcula rezervarea.'; }
+    return 'Alege o opțiune ca să poți continua.';
+  }
+
   // Lista de probleme: { text: mesajul, anchor: locul după care apare mesajul }
   function problems(form) {
     var found = [];
@@ -29,7 +37,7 @@
       if (visible(s) && s.value === '') {
         var first = s.options && s.options[0] ? s.options[0].text : '';
         found.push({
-          text: /adul|persoan/i.test(first) ? 'Alege numărul de persoane de la 14 ani, ca să putem calcula rezervarea.' : 'Alege o opțiune ca să poți continua.',
+          text: messageFor(first),
           anchor: s.closest ? (s.closest('.ovabrw-select') || s) : s
         });
       }

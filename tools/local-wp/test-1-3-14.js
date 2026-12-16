@@ -172,7 +172,7 @@ const has = (t, s) => t.includes(s);
   const camp = await (await follow.get('/camping/')).text();
   ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /două persoane de la 14 ani costă 160 lei/.test(camp) && /Pentru fiecare persoană de la 14 ani</.test(camp) && /Copiii sub 14 ani sunt gratuiți/.test(camp) && /Copiii sub 14 ani nu plătesc/.test(camp), 'camping: apar 90 lei (loc), 35 lei (persoană de la 14 ani), copiii sub 14 ani gratuit și exemplul cu 160 lei');
   const prices = (camp.match(/<dt>[^<]*<\/dt>\s*<dd>[^<]*<small>/g) || []).length;
-  ok(prices === 3, 'camping: tabelul de prețuri are 3 rânduri (cort, rulotă, adult în plus), găsite: ' + prices);
+  ok(prices === 3, 'camping: tabelul de prețuri are 3 rânduri (cort, rulotă, persoană de la 14 ani), găsite: ' + prices);
   const hub = await (await follow.get('/')).text();
   ok(/90 lei loc \+ 35 lei \/ persoană de la 14 ani, pe noapte/.test(hub), 'prima pagină: cardul Camping spune „90 lei loc + 35 lei / persoană de la 14 ani, pe noapte”');
 
@@ -185,7 +185,8 @@ const has = (t, s) => t.includes(s);
   await fp.addScriptTag({ content: js });
   await fp.click('button[type=submit]');
   let msgs = await fp.$$eval('.gi-camp-msg', (els) => els.map((e) => e.textContent));
-  ok(msgs.length === 2 && /persoane de la 14 ani/.test(msgs[0]) && /termenii/.test(msgs[1]), 'formular: fără numărul de persoane (de la 14 ani) și fără termeni apar două mesaje vizibile (' + msgs.length + ')');
+  ok(msgs.length === 2 && /numărul de adulți/.test(msgs[0]) && /termenii/.test(msgs[1]), 'formular (eticheta veche „Adulți”): fără numărul de adulți și fără termeni apar două mesaje vizibile (' + msgs.length + ')');
+  { const fp2 = await browser.newPage(); await fp2.setContent(fixture.replace('Selectează Adulți', 'Selectează Persoane de la 14 ani')); await fp2.evaluate(() => { document.querySelector('form').addEventListener('submit', (e) => e.preventDefault()); }); await fp2.addScriptTag({ content: js }); await fp2.click('button[type=submit]'); const m2 = await fp2.$$eval('.gi-camp-msg', (els) => els.map((e) => e.textContent)); ok(m2.length === 2 && /numărul de persoane de la 14 ani/.test(m2[0]), 'formular (eticheta nouă „Persoane de la 14 ani”): mesajul cere numărul de persoane de la 14 ani'); await fp2.close(); }
   ok((await fp.evaluate(() => window.__prevented)) === false, 'formular: scriptul NU oprește trimiterea (nu apelează preventDefault)');
   await fp.selectOption('select[name="ovabrw_service[]"] >> nth=0', { index: 2 });
   msgs = await fp.$$eval('.gi-camp-msg', (els) => els.length);
