@@ -51,7 +51,7 @@ Ordinea contează. Așa nu rămâi blocat pe dinafară și nu se strică nimic:
 
 Nu mai e nevoie de programatori. Fiecare schimbare trece prin aceiași pași:
 
-1. **[TU] Ceri, în cuvintele tale.** De exemplu: „Schimbă prețul de weekend la Glamping în 260 lei” sau „Adaugă o poză nouă pe pagina Bungalow”. Poți cere în două locuri:
+1. **[TU] Ceri, în cuvintele tale.** De exemplu: „Schimbă prețul de weekend la Glamping în 245 lei” sau „Adaugă o poză nouă pe pagina Bungalow”. Poți cere în două locuri:
    - **în cloud:** claude.ai/code → depozitul `asociatiabioglamp-lang/gradina-ielelor-site`. Merge de oriunde, și de pe telefon;
    - **pe calculatorul tău:** Claude Code în folderul `D:\proiect site gi`. Aici Claude poate porni un WordPress de test pe calculator și poate citi fișierele tale (ex. `D:\kimi`).
 2. **[CLAUDE] Face schimbarea pe o ramură separată.** Nimic nu se atinge pe `main`, pe staging sau pe live.
