@@ -34,7 +34,7 @@ function gi_experiences() {
             'emphasis' => 'Muntele la intrarea în cort.',
             'description' => 'Corturi spațioase și atent pregătite pentru două persoane, cu opțiune de pat suplimentar și acces la toate facilitățile comune.',
             'price' => 'de la 215 lei',
-            'price_note' => '/ noapte · 260 lei vineri și sâmbătă',
+            'price_note' => '/ noapte · 245 lei vineri și sâmbătă',
             'booking_type' => 'glamping',
             'booking_label' => 'Rezervă glamping',
             'facilities' => array('4 unități de glamping', '2 + 1 oaspeți', 'Băi și dușuri comune', 'Loc de joacă și lac', 'Două bucătării dotate', 'Hamace și vetre de foc', 'Wi-Fi și două terase', 'Parcare gratuită'),

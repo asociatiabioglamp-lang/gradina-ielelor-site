@@ -128,7 +128,7 @@ function gi_offer_pages() {
             'unit' => '/ noapte',
             'rows' => array(
                 array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 215 lei'),
-                array('label' => 'Vineri și sâmbătă', 'value' => '260 lei'),
+                array('label' => 'Vineri și sâmbătă', 'value' => '245 lei'),
                 array('label' => 'Pat suplimentar', 'value' => '60 lei'),
             ),
         ),
@@ -144,7 +144,7 @@ function gi_offer_pages() {
             array('q' => 'Câte persoane încap într-un cort?', 'a' => 'Două persoane. Dacă mai vine cineva, poți adăuga un pat suplimentar când faci rezervarea.'),
             array('q' => 'Baia e în cort?', 'a' => 'Nu, băile sunt comune: opt dușuri publice cu apă caldă, disponibile oricând, și douăsprezece toalete publice. Baie proprie, cu toaletă și duș, au doar bungalow-urile. Dacă vrei baie proprie, alege un bungalow.'),
             array('q' => 'Am curent și internet?', 'a' => 'Da. Domeniul funcționează pe energie proprie, solară și GPL, așa că ai curent, apă caldă și internet. Lasă acasă doar aparatele electrice mari.'),
-            array('q' => 'Cât costă o noapte?', 'a' => 'De la 215 lei în timpul săptămânii și 260 lei vineri și sâmbătă. Patul suplimentar costă 60 lei pe noapte. Prețul final îl vezi când alegi datele.'),
+            array('q' => 'Cât costă o noapte?', 'a' => 'De la 215 lei în timpul săptămânii și 245 lei vineri și sâmbătă. Patul suplimentar costă 60 lei pe noapte. Prețul final îl vezi când alegi datele.'),
         ),
         'closing' => array('title' => 'Gata de o noapte', 'title_em' => 'sub cerul Făgărașului?', 'image' => 'closing-glamping-platforme-1280.webp'),
         'seo' => array(
