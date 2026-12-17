@@ -216,7 +216,7 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   // ---------- I. Paginile ofertelor ----------
   const priceLine = (x) => ((x.match(/<div class="gi-eb-pret"[\s\S]*?<\/div>/) || [''])[0]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const gl = priceLine(await html('/glamping/'));
-  ok(/rezervă până pe 15 ianuarie și plătești 161,25 lei pe noapte în timpul săptămânii și 195 lei vineri și sâmbătă \(în loc de 215 și 260 lei\); patul suplimentar, 45 lei în loc de 60\./.test(gl), 'Glamping: „' + gl.slice(0, 170) + '…”');
+  ok(/rezervă până pe 15 ianuarie și plătești 161,25 lei pe noapte în timpul săptămânii și 183,75 lei vineri și sâmbătă \(în loc de 215 și 245 lei\); patul suplimentar, 45 lei în loc de 60\./.test(gl), 'Glamping: „' + gl.slice(0, 170) + '…”');
   const bg = priceLine(await html('/bungalow/'));
   ok(/288,75 lei pe noapte în timpul săptămânii și 371,25 lei vineri și sâmbătă \(în loc de 385 și 495 lei\)/.test(bg), 'Bungalow: 288,75 / 371,25 (în loc de 385 / 495)');
   const cp = priceLine(await html('/camping/'));

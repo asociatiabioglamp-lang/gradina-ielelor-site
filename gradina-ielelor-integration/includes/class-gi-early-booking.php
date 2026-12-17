@@ -89,9 +89,9 @@ final class GI_Early_Booking {
             'gateways' => array(),
             'conditions_url' => '',
             'prices' => array(
-                // Prețurile de referință afișate pe site în această versiune (1.11.3: +10%, rotunjit la 5 lei). Se schimbă din Setări.
+                // Prețurile de referință afișate pe site în această versiune (1.11.3: +10%, rotunjit la 5 lei; glamping vineri/sâmbătă 245, decizia din 17.12). Se schimbă din Setări.
                 'glamping_week' => 215,
-                'glamping_weekend' => 260,
+                'glamping_weekend' => 245,
                 'glamping_bed' => 60,
                 'bungalow_week' => 385,
                 'bungalow_weekend' => 495,
@@ -1159,7 +1159,7 @@ final class GI_Early_Booking {
                                 <label style="display:inline-block;min-width:290px;margin:3px 0;"><?php echo esc_html($label); ?>:</label>
                                 <input class="small-text" type="text" inputmode="decimal" name="<?php echo esc_attr($opt); ?>[prices][<?php echo esc_attr($k); ?>]" value="<?php echo esc_attr(self::plain_amount($s['prices'][$k])); ?>"><br>
                             <?php endforeach; ?>
-                            <p class="description">Numai pentru textul de pe paginile ofertelor („… în loc de 215 și 260 lei”). Reducerea din coș se calculează din prețul real din BRW, nu din aceste cifre. Trebuie să fie prețurile afișate pe site înainte de campanie.<br><strong>Atenție:</strong> la o reducere anunțată, prețul „în loc de” trebuie, de regulă, să fie cel mai mic preț afișat în ultimele 30 de zile. Dacă prețurile au crescut de curând (1.11.3, decembrie 2026), întreabă juristul înainte de pornire.</p>
+                            <p class="description">Numai pentru textul de pe paginile ofertelor („… în loc de 215 și 245 lei”). Reducerea din coș se calculează din prețul real din BRW, nu din aceste cifre. Trebuie să fie prețurile afișate pe site înainte de campanie.<br><strong>Atenție:</strong> la o reducere anunțată, prețul „în loc de” trebuie, de regulă, să fie cel mai mic preț afișat în ultimele 30 de zile. Dacă prețurile au crescut de curând (1.11.3, decembrie 2026), întreabă juristul înainte de pornire.</p>
                         </td>
                     </tr>
                 </table>

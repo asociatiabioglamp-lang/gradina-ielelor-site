@@ -126,7 +126,7 @@ $GLOBALS['gi_t_now'] = $ro('2027-02-16 00:00:01');
 $ok(false !== strpos(GI_Early_Booking::band_text(), '−15% la rezervările făcute până pe 15 martie'), 'banda, −15%');
 $GLOBALS['gi_t_now'] = $ro('2026-12-20 18:00');
 $g = GI_Early_Booking::price_texts('glamping');
-$ok($g['main'] === 'rezervă până pe 15 ianuarie și plătești 161,25 lei pe noapte în timpul săptămânii și 195 lei vineri și sâmbătă (în loc de 215 și 260 lei); patul suplimentar, 45 lei în loc de 60.', 'Glamping (prețurile 1.11.3): ' . $g['main']);
+$ok($g['main'] === 'rezervă până pe 15 ianuarie și plătești 161,25 lei pe noapte în timpul săptămânii și 183,75 lei vineri și sâmbătă (în loc de 215 și 245 lei); patul suplimentar, 45 lei în loc de 60.', 'Glamping (prețurile 1.11.3): ' . $g['main']);
 $b = GI_Early_Booking::price_texts('bungalow');
 $ok(false !== strpos($b['main'], '288,75 lei pe noapte în timpul săptămânii și 371,25 lei vineri și sâmbătă (în loc de 385 și 495 lei)'), 'Bungalow: 288,75 / 371,25 (în loc de 385 / 495)');
 $c = GI_Early_Booking::price_texts('camping');
