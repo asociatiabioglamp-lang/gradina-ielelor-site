@@ -351,7 +351,7 @@ Apoi, mereu vizibile: **Cine suntem** (datele firmei de pe site-ul actual) · **
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>Un cort sau o rulotă lăsate în camping fără oameni se plătesc ca un loc ocupat de 1 adult.</p>
+<p>Un cort sau o rulotă lăsate în camping fără oameni se plătesc ca un loc ocupat de o persoană peste 14 ani.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details -->
 
