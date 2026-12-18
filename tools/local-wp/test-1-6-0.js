@@ -69,7 +69,13 @@ function checksum(code) {
 (async () => {
   const phpBefore = logLines();
   const browser = await chromium.launch();
-  const newCtx = (opts) => browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opts || {}));
+  // Alegerea de cookie-uri făcută (cookie-ul gi_consent, ca în test-1-11-4.js): de la 1.11.0, bannerul de acord acoperea codul QR din poza
+  // de pe /cod-rezervare/, iar camera simulată nu-l mai putea citi. Bannerul are testele lui (test-1-9-0.js, test-1-11-1.js).
+  const newCtx = async (opts) => {
+    const c = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 } }, opts || {}));
+    await c.addCookies([{ name: 'gi_consent', value: '1%3A0%3A0', url: BASE }]);
+    return c;
+  };
   const api = async (ctx, p) => (await ctx.request.get(BASE + '/?gi_test=' + p)).json();
   const made = { users: [] };
   const q = (o) => Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&');
