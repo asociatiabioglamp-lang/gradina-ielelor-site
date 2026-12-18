@@ -1,6 +1,6 @@
 # Proiect: rezervările și informările, într-un singur loc
 
-Data: 18.12.2026. Stare: **ciornă, în așteptarea acordului proprietarei**. Nimic de aici nu se instalează pe live fără aprobarea ei.
+Data: 18.12.2026. Stare: **pornit, în lucru (18.12.2026, la cererea proprietarei)**. Se lucrează numai pe ramuri și local; **nimic nu se instalează pe staging sau pe live și niciun calendar nu se leagă fără aprobarea ei**.
 
 ## 1. Scopul, într-o frază
 Echipa Grădinii vede **toate rezervările** (site, Airbnb, Booking, telefon) **într-un singur loc, pe telefon**, și primește **un semnal clar** când apare o rezervare nouă sau una dublă.
@@ -46,6 +46,16 @@ Risc: **rezervare dublă** (aceeași unitate vândută pe două canale) și info
 | 6. Urmărire | 14 zile: verificat dacă apar rezervări duble false, dacă emailurile ajung, dacă „Verifică” are sens. Bilanț în `docs/decizii.md` | TU + CLAUDE |
 
 Revenirea (dacă ceva nu merge): pașii R1–R4 din `docs/lansare.md`. Atenție: **nu se folosește „Șterge” la modul**, ci dezactivarea.
+
+## 6a. Cine lucrează la ce (agenți specializați, numai citire și teste locale)
+| Rol | Ce verifică | Ramură / rezultat |
+|---|---|---|
+| **Rezervări site propriu** | comenzile WooCommerce/BRW devin ședere în panou: unitate, date, stări ale comenzii, reduceri early booking și vouchere, regula de 14 ani, dubluri cu importul BRW | raport + propuneri de corecție |
+| **Airbnb și Booking (calendare)** | citirea calendarelor iCal: formate reale, zile libere/ocupate, „oglinda” Booking, rezervări duble false, siguranța linkurilor, pașii pentru găsirea linkurilor | raport + propuneri de corecție |
+| **Verificare independentă** | drepturi pe roluri, date personale, reguli din `CLAUDE.md`, calitatea fuziunii peste 1.11.4 | raport |
+| **Sesiunea site-ului** (Claude) | adună rapoartele, aplică corecțiile, construiește arhiva, o prezintă proprietarei | ramura `rezervari-panou-1-12-0-pe-1-11-4` (fuziune 502d422) |
+
+Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică sesiunea site-ului, apoi un agent separat verifică din nou.
 
 ## 7. Cum știm că e gata
 1. O rezervare de probă pe Airbnb și una pe Booking apar în pagină în cel mult ~15 minute (Airbnb și Booking își actualizează exportul cu întârziere; la noi, cel mult 5 minute).
