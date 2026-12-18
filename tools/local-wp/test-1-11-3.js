@@ -73,10 +73,10 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   ok(/50 de lei/.test(regSrc) && /10% mai mare/.test(regSrc), 'Regulament (sursă): garanția „50 de lei” și „cu 10% mai mare” au rămas neatinse');
 
   // Regula „sub 14 ani gratuit, de la 14 ani preț întreg” (16.12.2026): nicio urmă de „adult” în prețul de la camping, regula spusă în tabel și în Regulament
-  ok(/Copiii sub 14 ani sunt gratuiți/.test(cp.html), 'Camping: tabelul de prețuri spune „Copiii sub 14 ani sunt gratuiți”');
+  ok(/Copiii sub 14 ani au acces gratuit/.test(cp.html), 'Camping: tabelul de prețuri spune „Copiii sub 14 ani au acces gratuit”');
   ok(!/plus 35 lei pe adult|pentru fiecare adult|Pentru fiecare adult|doi adulți costă|35 lei \/ adult/.test(strip(cp.html)) && !/35 lei \/ adult/.test(strip(hub.html)), 'Camping și prima pagină: prețul nu mai e „pe adult” (e „pe persoană de la 14 ani”)');
   const regSrc2 = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'content', 'pagini', 'regulament-politici.html'), 'utf8');
-  ok(/La camping, copiii sub 14 ani sunt gratuiți\. De la 14 ani se plătește prețul întreg, pentru fiecare persoană\./.test(regSrc2) && /ocupat de două persoane de la 14 ani/.test(regSrc2) && !/ocupat de doi adulți/.test(regSrc2), 'Regulament (sursă): regula cu 14 ani, iar „doi adulți” a devenit „două persoane de la 14 ani”');
+  ok(/La camping, copiii sub 14 ani au acces gratuit\. De la 14 ani se plătește prețul întreg, pentru fiecare persoană\./.test(regSrc2) && /ocupat de două persoane de la 14 ani/.test(regSrc2) && !/ocupat de doi adulți/.test(regSrc2), 'Regulament (sursă): regula cu 14 ani, iar „doi adulți” a devenit „două persoane de la 14 ani”');
   // Fără „adult” în textul vizibil al celor patru pagini (fără scripturi și stiluri; JSON-LD rămâne)
   for (const [name, x] of [['prima pagină', hub], ['Glamping', gl], ['Bungalow', bg], ['Camping', cp]]) {
     const vis = strip(x.html).replace(/<[^>]+>/g, ' ');

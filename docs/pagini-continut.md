@@ -295,7 +295,7 @@ Apoi, mereu vizibile: **Cine suntem** (datele firmei de pe site-ul actual) · **
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>La camping, copiii sub 14 ani sunt gratuiți. De la 14 ani se plătește prețul întreg, pentru fiecare persoană.</p>
+<p>La camping, copiii sub 14 ani au acces gratuit. De la 14 ani se plătește prețul întreg, pentru fiecare persoană.</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:group {"className":"gi-caseta"} -->
