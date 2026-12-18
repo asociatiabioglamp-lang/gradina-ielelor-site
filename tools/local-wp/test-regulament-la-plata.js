@@ -100,6 +100,8 @@ async function state(page) {
   ok(bypass.status() === 403 && bypassBody.code === 'gi_roi_required', 'cererea directă la Store API (fără bifă) e respinsă (' + bypass.status() + ')');
 
   // 6. Trimitere cu bifă
+  // Bifa WooCommerce „termeni și condiții” apare numai cu pagina de termeni setată în WooCommerce (ca pe live; test-1-3-14.js o setează): se bifează și ea, ca un client.
+  if (await page.$('#terms')) { await page.locator('#terms').check().catch(() => {}); }
   await page.screenshot({ path: OUT + '-checkout-bifat.png', fullPage: true });
   await idle(page);
   await page.click('#place_order');

@@ -139,7 +139,8 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   // Versiunea
   const main = fs.readFileSync(path.join(root, 'gradina-ielelor-integration.php'), 'utf8');
   const v1 = (main.match(/^\s*\*\s*Version:\s*(\S+)/m) || [])[1]; const v2 = (main.match(/define\('GI_VERSION',\s*'([^']+)'/) || [])[1];
-  ok(v1 === '1.11.3' && v2 === '1.11.3', 'versiunea: antet ' + v1 + ' și GI_VERSION ' + v2);
+  const atLeast = (v, min) => { const a = String(v || '').split('.').map(Number), b = min.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) { return (a[i] || 0) > b[i]; } } return true; };
+  ok(v1 === v2 && atLeast(v1, '1.11.3'), 'versiunea: antet ' + v1 + ' și GI_VERSION ' + v2 + ' (egale, cel puțin 1.11.3: 1.11.4 și versiunile de după o conțin)');
 
   if (PHP_LOG) { ok(logLines() === phpBefore, 'fără erori PHP noi în jurnal (' + (logLines() - phpBefore) + ')'); } else { console.log('[NEVERIFICAT] jurnalul de erori PHP (GI_PHP_LOG nu e dat)'); }
   await browser.close();

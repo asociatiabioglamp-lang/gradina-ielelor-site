@@ -224,7 +224,7 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
   ok(/Pentru sejururile cu toate nopțile între 1 mai și 30 septembrie 2027, la plata online/.test(gl) && /Condiții/.test(gl), 'paginile ofertelor: condiția de ședere, „la plata online” și linkul „Condiții”');
   ok(!/gi-eb-pret/.test(await html('/festivaluri-si-tabere/')), 'Festivaluri & tabere: fără preț cu early booking');
   await clock(RO('2027-01-20T09:00:00'));
-  ok(/până pe 15 februarie și plătești 172 lei pe noapte în timpul săptămânii și 208 lei/.test(priceLine(await html('/glamping/'))), 'Glamping la −20%: 172 / 208 lei');
+  ok(/până pe 15 februarie și plătești 172 lei pe noapte în timpul săptămânii și 196 lei vineri și sâmbătă \(în loc de 215 și 245 lei\)/.test(priceLine(await html('/glamping/'))), 'Glamping la −20%: 172 / 196 lei (vineri și sâmbătă 245, decizia din 17.12; înainte testul aștepta 208, din 260)');
   ok(/până pe 15 februarie și plătești 308 lei pe noapte în timpul săptămânii și 336 lei vineri și sâmbătă \(în loc de 385 și 420 lei\)/.test(priceLine(await html('/bungalow/'))), 'Bungalow la −20%: 308 / 336 lei');
   await clock(RO('2027-02-20T09:00:00'));
   ok(/până pe 15 martie și plătești 327,25 lei pe noapte în timpul săptămânii și 357 lei vineri și sâmbătă \(în loc de 385 și 420 lei\)/.test(priceLine(await html('/bungalow/'))), 'Bungalow la −15%: 327,25 / 357 lei');
@@ -298,6 +298,8 @@ const EB = (st) => (st.fees || []).find((f) => f.id === 'gi-early-booking');
       await page.waitForTimeout(300);
       await page.check('#gi_roi');
     }
+    // bifa WooCommerce „termeni și condiții” apare numai cu pagina de termeni setată în WooCommerce (ca pe live; test-1-3-14.js o setează)
+    if (await page.$('#terms')) { await page.locator('#terms').check().catch(() => {}); }
     const review = await page.evaluate(() => (document.querySelector('.woocommerce-checkout-review-order-table') || document.body).innerText.replace(/\s+/g, ' '));
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, '1-11-4-plata-' + label + '.png'), fullPage: true }); }
     await page.click('#place_order');
