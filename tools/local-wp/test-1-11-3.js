@@ -15,7 +15,7 @@ const logLines = () => { try { return PHP_LOG ? fs.readFileSync(PHP_LOG, 'utf8')
 // Prețurile vechi, care nu mai au voie să apară nicăieri (cu „lei” după ele). 55 și 30 sunt prea scurte ca să fie căutate fără „lei”.
 const SP = '(?:\\s|&nbsp;|\u00a0)+'; // spațiu obișnuit sau fix
 const mk = (n) => new RegExp('\\b' + n + SP + '(?:de' + SP + ')?(?:lei|RON)\\b', 'i');
-const OLD = [80, 30, 55, 195, 235, 350, 450, 140, 110, 260].map(mk); // 110 = un adult la camping, în vechiul tarif; 260 = Glamping vineri și sâmbătă în 1.11.3 (17.12.2026 proprietara l-a hotărât la 245)
+const OLD = [80, 30, 55, 195, 235, 350, 450, 140, 110, 260, 495].map(mk); // 110 = un adult la camping, în vechiul tarif; 260 = Glamping vineri și sâmbătă în 1.11.3 (17.12.2026 proprietara l-a hotărât la 245); 495 = Bungalow vineri și sâmbătă în 1.11.3 (18.12.2026 proprietara l-a hotărât la 420)
 const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld\+json/.test(m) ? m : '')).replace(/<style[\s\S]*?<\/style>/g, ''); // fără stiluri și scripturi, dar cu JSON-LD
 
 (async () => {
@@ -38,7 +38,7 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   const content = fs.readFileSync(path.join(__dirname, '..', '..', 'gradina-ielelor-integration', 'includes', 'content.php'), 'utf8');
   const has = (t) => content.includes(t);
   ok(has("'price' => 'de la 215 lei',") && has("'price_note' => '/ noapte · 245 lei vineri și sâmbătă',"), 'secțiunea Glamping (sursă): „de la 215 lei”, „245 lei vineri și sâmbătă”');
-  ok(has("'price' => 'de la 385 lei',") && has("'price_note' => '/ noapte · 495 lei vineri și sâmbătă',"), 'secțiunea Bungalow (sursă): „de la 385 lei”, „495 lei vineri și sâmbătă”');
+  ok(has("'price' => 'de la 385 lei',") && has("'price_note' => '/ noapte · 420 lei vineri și sâmbătă',"), 'secțiunea Bungalow (sursă): „de la 385 lei”, „420 lei vineri și sâmbătă”');
   ok(has("'price' => '90 lei',") && has("'price_note' => '/ noapte pentru loc, plus 35 lei pe persoană de la 14 ani',"), 'secțiunea Camping (sursă): „90 lei”, „plus 35 lei pe persoană de la 14 ani”');
 
   // Glamping
@@ -50,8 +50,8 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (m) => (/ld
   ok(/\bde la 215 lei\b[\s\S]{0,200}pe noapte/.test(gl.html), 'Glamping: banda de sus — „de la 215 lei” pe noapte');
 
   // Bungalow
-  ok(/de la 385 lei/.test(bg.html) && /<dt>Vineri și sâmbătă<\/dt>\s*<dd>495 lei/.test(bg.html), 'Bungalow: „de la 385 lei” și „495 lei” vineri și sâmbătă în tabelul de prețuri');
-  ok(/De la 385 lei în timpul săptămânii și 495 lei vineri și sâmbătă\./.test(bg.html), 'Bungalow: întrebarea „Cât costă o noapte?” cu 385 / 495 lei');
+  ok(/de la 385 lei/.test(bg.html) && /<dt>Vineri și sâmbătă<\/dt>\s*<dd>420 lei/.test(bg.html), 'Bungalow: „de la 385 lei” și „420 lei” vineri și sâmbătă în tabelul de prețuri');
+  ok(/De la 385 lei în timpul săptămânii și 420 lei vineri și sâmbătă\./.test(bg.html), 'Bungalow: întrebarea „Cât costă o noapte?” cu 385 / 420 lei');
 
   ok(/<dt>Nopți în timpul săptămânii<\/dt>\s*<dd>de la 385 lei/.test(bg.html), 'Bungalow: rândul „Nopți în timpul săptămânii” (de la 385 lei) din tabelul de prețuri');
   ok(/\bde la 385 lei\b[\s\S]{0,200}pe noapte/.test(bg.html), 'Bungalow: banda de sus — „de la 385 lei” pe noapte');

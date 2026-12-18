@@ -53,7 +53,7 @@ function gi_experiences() {
             'emphasis' => 'Natura rămâne la ușă.',
             'description' => 'Cazare cu baie proprie, dormitor, zonă de relaxare și terasă, cu acces la spațiile verzi și facilitățile Grădinii.',
             'price' => 'de la 385 lei',
-            'price_note' => '/ noapte · 495 lei vineri și sâmbătă',
+            'price_note' => '/ noapte · 420 lei vineri și sâmbătă',
             'booking_type' => 'bungalow',
             'booking_label' => 'Rezervă bungalow',
             'facilities' => array('Baie proprie', 'Terasă și dormitor', 'Loc de joacă și lac', 'Două bucătării dotate', 'Hamace și vetre de foc', 'Apă curentă și Wi-Fi', 'Două terase', 'Parcare gratuită'),

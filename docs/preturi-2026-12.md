@@ -12,9 +12,9 @@
 | Glamping, vineri și sâmbătă | 235 lei | **245 lei** (hotărâre proprietară 17.12; calculul +10% dădea 260, în 1.11.3 scria 260 pe site) |
 | Glamping, pat suplimentar | 55 lei | **60 lei** |
 | Bungalow, în timpul săptămânii | de la 350 lei | **de la 385 lei** |
-| Bungalow, vineri și sâmbătă | 450 lei | **495 lei** |
+| Bungalow, vineri și sâmbătă | 450 lei | **420 lei** (hotărâre proprietară 18.12; calculul +10% dădea 495, în 1.11.3 scria 495 pe site) |
 
-Calcul: 80 → 88 → 90; 30 → 33 → 35; 195 → 214,5 → 215; 235 → 258,5 → 260 (proprietara a ales apoi **245**); 55 → 60,5 → 60; 350 → 385; 450 → 495.
+Calcul: 80 → 88 → 90; 30 → 33 → 35; 195 → 214,5 → 215; 235 → 258,5 → 260 (proprietara a ales apoi **245**); 55 → 60,5 → 60; 350 → 385; 450 → 495 (proprietara a ales apoi **420**).
 
 **Nu se schimbă:** festivalurile și evenimentele (fără prețuri pe site, se negociază); voucherele (suma o alege proprietara la generare); garanția de 50 de lei pentru grătar, perie sau topor; tariful cu 10% mai mare la plata în locație (rămâne procent, calculat peste noul preț).
 
@@ -48,7 +48,7 @@ Rezervările deja făcute rămân la prețul vechi (comenzile WooCommerce au sum
 3. Se schimbă prețurile în BRW, la cele 4 produse, în toate intervalele (pașii exacți: vezi mai sus, după captura proprietarei).
 4. În BRW, la cele 2 produse de camping (Cort și Rulotă), se schimbă etichetele câmpurilor: „Persoane de la 14 ani” și „Copii sub 14 ani (gratuit)” (vezi mai sus).
 5. În WordPress, Pagini → „Regulament & politici”: se adaugă paragraful cu regula copiilor și „două persoane de la 14 ani” în loc de „doi adulți” (textele exacte sunt mai sus). Apoi, în Setări → Grădina Ielelor, la „Versiunea regulamentului”, se scrie „16.12.2026” și se salvează (clienții care bifează regulamentul de acum acceptă textul nou; versiunea se trece în comenzi).
-6. Claude verifică din afară: site-ul și calculatorul arată aceleași prețuri (Glamping 215 / 245; Bungalow 385 / 495; Cort, o noapte, două persoane de la 14 ani = 160, o persoană = 125; pat suplimentar 60), etichetele noi apar în formular, Regulamentul are textul nou.
+6. Claude verifică din afară: site-ul și calculatorul arată aceleași prețuri (Glamping 215 / 245; Bungalow 385 / 420; Cort, o noapte, două persoane de la 14 ani = 160, o persoană = 125; pat suplimentar 60), etichetele noi apar în formular, Regulamentul are textul nou.
 
 ## Revenire
 Pluginul: se reinstalează 1.11.2 din Release-ul `v1.11.2` (sau din arhiva rulării Build). BRW: prețurile vechi se pun la loc, de proprietară.
