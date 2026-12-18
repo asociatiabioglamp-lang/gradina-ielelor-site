@@ -50,15 +50,15 @@ Revenirea (dacă ceva nu merge): pașii R1–R4 din `docs/lansare.md`. Atenție:
 ## 6a. Cine lucrează la ce (agenți specializați, numai citire și teste locale)
 | Rol | Ce verifică | Ramură / rezultat |
 |---|---|---|
-| **Rezervări site propriu** | comenzile WooCommerce/BRW devin ședere în panou: unitate, date, stări ale comenzii, reduceri early booking și vouchere, regula de 14 ani, dubluri cu importul BRW | raport + propuneri de corecție |
-| **Airbnb și Booking (calendare)** | citirea calendarelor iCal: formate reale, zile libere/ocupate, „oglinda” Booking, rezervări duble false, siguranța linkurilor, pașii pentru găsirea linkurilor | raport + propuneri de corecție |
-| **Verificare independentă** | drepturi pe roluri, date personale, reguli din `CLAUDE.md`, calitatea fuziunii peste 1.11.4 | raport |
+| **Rezervări site propriu** | comenzile WooCommerce/BRW devin ședere în panou: unitate, date, stări ale comenzii, reduceri early booking și vouchere, regula de 14 ani, dubluri cu importul BRW | **raport primit**; corecții aplicate: etichete de date, categorie (Cort la rulote), plată cu voucher, memorie la liste mari |
+| **Airbnb și Booking (calendare)** | citirea calendarelor iCal: formate reale, zile libere/ocupate, „oglinda” Booking, rezervări duble false, siguranța linkurilor, pașii pentru găsirea linkurilor | **raport primit**; corecții aplicate: calendar tăiat sau stricat nu mai șterge rezervări, fără email fals la rezervările de pe site, o dublă nu se mai anunță de două ori; pașii din ghid corectați |
+| **Verificare independentă** | drepturi pe roluri, date personale, reguli din `CLAUDE.md`, calitatea fuziunii peste 1.11.4 | **raport primit**; corecții aplicate: exportul de date numai după telefon, texte fără „Claude”, ghid aliniat la cod |
 | **Sesiunea site-ului** (Claude) | adună rapoartele, aplică corecțiile, construiește arhiva, o prezintă proprietarei | ramura `rezervari-panou-1-12-0-pe-1-11-4` (fuziune 502d422) |
 
 Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică sesiunea site-ului, apoi un agent separat verifică din nou.
 
 ## 7. Cum știm că e gata
-1. O rezervare de probă pe Airbnb și una pe Booking apar în pagină în cel mult ~15 minute (Airbnb și Booking își actualizează exportul cu întârziere; la noi, cel mult 5 minute).
+1. O rezervare de probă pe Airbnb și una pe Booking apar în pagină. **Cât durează se măsoară pe live**: Airbnb și Booking își actualizează exportul cu întârziere (de la câteva minute la câteva ore), iar la noi apare cel mult 5 minute după aceea.
 2. O rezervare de probă făcută pe site apare în pagină, la unitatea corectă.
 3. O rezervare la telefon pe zile deja ocupate dă avertisment.
 4. Rezervarea dublă de probă dă email, cu unitatea și zilele.
@@ -66,12 +66,20 @@ Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică s
 6. Nicio eroare PHP din plugin și fără derulare pe orizontală, pe telefon și pe desktop.
 
 ## 8. Întrebări pentru proprietară (câte una, pe rând)
-1. Cine folosește pagina: numai tu sau și recepția?
-2. La ce adresă de email pleacă informările? (Implicit: adresa de administrare a site-ului.)
-3. La ce email și pe ce telefoane primești acum notificările de la Airbnb și Booking? (Se vede numai din conturile tale.)
-4. La Booking, „Sincronizează calendarele” e vizibil sau ascuns?
-5. Câte locuri de cort și de rulotă are campingul? (Pentru numărătoare pe nopți. Până atunci campingul apare numai în liste.)
-6. Păstrăm numele și telefoanele clienților 90 de zile după plecare?
+**Cele care decid dacă funcționează:**
+1. La Booking, „Sincronizează calendarele” e vizibil sau ascuns? Dacă e ascuns: dă 5starDesk un link de export pe unitate? Fiecare Glamping și Bungalow e un tip de cameră cu o singură unitate pe Booking?
+2. O captură cu o comandă reală de Glamping din WooCommerce → Comenzi, zona cu rândul rezervat (fără datele clientului). Etichetele de acolo („Check in”? „Pick-up Date”?) decid dacă panoul vede rezervările de pe site. La fel pentru un Bungalow, un Cort și o comandă plătită cu voucher.
+3. O captură cu WooCommerce → Booking & Rental → Sync Order (sunt linkuri de calendar puse? apar comenzi fără client în Comenzi?).
+4. În setările OVABRW: ce stări de comandă blochează zilele (și „În așteptare”)?
+5. Primește site-ul rezervări de la 5starDesk sau le trimite el spre Booking și Airbnb azi?
+
+**Cele de organizare:**
+6. Cine folosește pagina: numai tu sau și recepția?
+7. La ce adresă de email pleacă informările? (Implicit: adresa de administrare a site-ului.)
+8. La ce email și pe ce telefoane primești acum notificările de la Airbnb și Booking? (Se vede numai din conturile tale.)
+9. Câte locuri de cort și de rulotă are campingul? (Pentru numărătoare pe nopți. Până atunci campingul apare numai în liste.)
+10. Păstrăm numele și telefoanele clienților 90 de zile după plecare?
+11. Se vând festivaluri sau vizite de o zi prin același modul, cu aceeași dată la sosire și plecare?
 
 ## 9. Riscuri
 | Risc | Ce facem |
@@ -79,7 +87,10 @@ Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică s
 | Booking ascunde sincronizarea cât timp e legat la 5starDesk | Cerem la 5starDesk câte un link de export pe unitate |
 | Calendarele sunt actualizate cu întârziere de Airbnb și Booking | Spunem asta pe pagină; pentru semnal pe loc ar trebui o legătură prin API (etapa 5starDesk) |
 | Booking scrie la toate „închis”, fără să arate dacă e rezervare sau zile blocate | Etichetă „rezervare sau zile blocate?”; echipa alege ce este |
-| Rezervări de pe site „fără unitate” | Se numără pe categorie; se verifică cu o captură a unei comenzi |
+| Rezervări de pe site „fără unitate” sau cu alte etichete decât cele așteptate | Se numără pe categorie; panoul ar putea arăta zero rezervări de pe site fără să dea eroare. Se verifică cu o captură a unei comenzi reale înainte de live |
+| Comandă plătită, dar rămasă „În așteptare” (confirmarea NETOPIA nu a ajuns) | Nu se numără în panou (numai „În curs”, „Finalizată” și „În așteptare plată la locație”). Se arată ca o notă în ghid |
+| Un calendar vine tăiat sau stricat | Panoul păstrează datele de la ultima citire bună și arată eroarea (corectat în ramura de lucru) |
+| Un export Airbnb sau Booking vine cu întârziere de ore | Se spune pe pagină; semnal imediat ar cere legarea prin API cu 5starDesk (etapa următoare) |
 | Date personale (nume, telefon) | Ștergere automată după 90 de zile; se verifică cu juristul dacă politica de confidențialitate trebuie completată înainte de live |
 | Linkurile iCal sunt secrete | Nu se scriu în chat, email sau GitHub; la scurgere se resetează în Airbnb/Booking |
 
