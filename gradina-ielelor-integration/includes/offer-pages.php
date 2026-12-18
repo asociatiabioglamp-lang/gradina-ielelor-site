@@ -316,7 +316,7 @@ function gi_offer_pages() {
         'reviews' => array('title' => 'De la cei care au stat aici', 'authors' => array('Rebeca Teban', 'Mihaela Mocanu')),
         'prices' => array(
             'title' => 'Simplu, fără surprize',
-            'text' => 'Copiii sub 14 ani nu plătesc. Prețul final îl vezi când alegi datele, înainte să plătești.',
+            'text' => 'Copiii sub 14 ani sunt gratuiți. Prețul final îl vezi când alegi datele, înainte să plătești.',
             'unit' => '/ noapte',
             'rows' => array(
                 array('label' => 'Loc de cort', 'value' => '90 lei'),
