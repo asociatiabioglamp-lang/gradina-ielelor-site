@@ -222,7 +222,7 @@ function gi_offer_pages() {
             'unit' => '/ noapte',
             'rows' => array(
                 array('label' => 'Nopți în timpul săptămânii', 'value' => 'de la 385 lei'),
-                array('label' => 'Vineri și sâmbătă', 'value' => '495 lei'),
+                array('label' => 'Vineri și sâmbătă', 'value' => '420 lei'),
             ),
         ),
         'notes' => array(
@@ -236,7 +236,7 @@ function gi_offer_pages() {
             array('q' => 'Am acces la lac?', 'a' => 'Da. Bungalow-urile au o zonă privată în Grădină, cu acces privat la lac, plus terasa proprie pe malul lacului.'),
             array('q' => 'Pot să gătesc?', 'a' => 'Da, în cele două bucătării comune ale Grădinii. Sunt la dispoziția tuturor oaspeților.'),
             array('q' => 'Am curent și internet?', 'a' => 'Da. Domeniul funcționează pe energie proprie, solară și GPL, așa că ai curent, apă caldă și internet. Lasă acasă doar aparatele electrice mari.'),
-            array('q' => 'Cât costă o noapte?', 'a' => 'De la 385 lei în timpul săptămânii și 495 lei vineri și sâmbătă. Prețul final îl vezi când alegi datele.'),
+            array('q' => 'Cât costă o noapte?', 'a' => 'De la 385 lei în timpul săptămânii și 420 lei vineri și sâmbătă. Prețul final îl vezi când alegi datele.'),
         ),
         'closing' => array('title' => 'Gata de o noapte', 'title_em' => 'pe malul lacului?', 'image' => 'closing-bungalow-sori-1280.webp'),
         'seo' => array(
@@ -316,7 +316,7 @@ function gi_offer_pages() {
         'reviews' => array('title' => 'De la cei care au stat aici', 'authors' => array('Rebeca Teban', 'Mihaela Mocanu')),
         'prices' => array(
             'title' => 'Simplu, fără surprize',
-            'text' => 'Copiii sub 14 ani sunt gratuiți. Prețul final îl vezi când alegi datele, înainte să plătești.',
+            'text' => 'Copiii sub 14 ani au acces gratuit. Prețul final îl vezi când alegi datele, înainte să plătești.',
             'unit' => '/ noapte',
             'rows' => array(
                 array('label' => 'Loc de cort', 'value' => '90 lei'),

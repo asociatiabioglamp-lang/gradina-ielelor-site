@@ -89,12 +89,12 @@ final class GI_Early_Booking {
             'gateways' => array(),
             'conditions_url' => '',
             'prices' => array(
-                // Prețurile de referință afișate pe site în această versiune (1.11.3: +10%, rotunjit la 5 lei; glamping vineri/sâmbătă 245, decizia din 17.12). Se schimbă din Setări.
+                // Prețurile de referință afișate pe site în această versiune (1.11.3: +10%, rotunjit la 5 lei; glamping vineri/sâmbătă 245, decizia din 17.12; bungalow vineri/sâmbătă 420, decizia din 18.12). Se schimbă din Setări.
                 'glamping_week' => 215,
                 'glamping_weekend' => 245,
                 'glamping_bed' => 60,
                 'bungalow_week' => 385,
-                'bungalow_weekend' => 495,
+                'bungalow_weekend' => 420,
                 'camping_place' => 90,
                 'camping_person' => 35,
             ),
