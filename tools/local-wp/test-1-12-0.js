@@ -451,7 +451,7 @@ const server = http.createServer((req, res) => {
   const t0 = Math.floor(Date.now() / 1000);
   const resp = ap.waitForResponse((r) => r.request().method() === 'POST' && r.url().startsWith(REZ), { timeout: 60000 });
   await ap.goto(REZ, { waitUntil: 'load' });
-  ok(/Airbnb: citit acum [67] min/.test(await text(ap)), '„ultima citire: acum X min” afișată');
+  ok(/Airbnb: citit acum [678] min/.test(await text(ap)), '„ultima citire: acum X min” afișată');
   const rj = await (await resp).json().catch(() => ({}));
   ok(rj.ok === true && rj.citite === 6 && /^[a-f0-9]{12}$/.test(rj.versiune || ''), 'la deschidere, calendarele citite mai demult de 5 minute se recitesc singure (o cerere din fundal; cel în pauză nu)');
   st = await state(A.ctx);
@@ -692,7 +692,7 @@ const server = http.createServer((req, res) => {
   }
   const ex = await api(A.ctx, 'rz_privat&act=export&email=' + encodeURIComponent(pe));
   const exText = JSON.stringify(ex.raspuns || {});
-  ok(ex.inregistrat && ex.raspuns.done && ex.raspuns.data.length === 2 && /\+40 744 999 000/.test(exText) && /0711 111 111/.test(exText), 'export (Unelte → Exportă datele personale): rezervările clientului, după telefonul din comanda lui și după numele întreg');
+  ok(ex.inregistrat && ex.raspuns.done && ex.raspuns.data.length === 1 && /\+40 744 999 000/.test(exText) && !/0711 111 111/.test(exText), 'export (Unelte → Exportă datele personale): numai rezervările cu telefonul din comanda clientului (același nume cu alt telefon nu ajunge în export)');
   const er = await api(A.ctx, 'rz_privat&act=erase&email=' + encodeURIComponent(pe));
   tab = await api(A.ctx, 'rz_tabele');
   const byPhone = tab.telefon.find((x) => x.unitate === 'bungalow-4' && x.sosire === d(50));

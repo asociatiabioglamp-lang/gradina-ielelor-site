@@ -664,14 +664,23 @@ final class GI_Ical {
         if (false === stripos($text, 'BEGIN:VCALENDAR')) {
             return null;
         }
+        // Un calendar adevărat se termină cu END:VCALENDAR. Fără el, descărcarea a fost tăiată (limita de 3 MB a WordPress taie fără eroare,
+        // sau conexiunea s-a întrerupt): nu o luăm drept calendar cu mai puține rezervări (cele lipsă ar fi socotite „anulate”).
+        if (false === stripos($text, 'END:VCALENDAR')) {
+            return null;
+        }
         $text = preg_replace("/\n[ \t]/", '', $text); // rândurile continuate (care încep cu spațiu) se lipesc de cel dinainte
         $out = array();
-        if (!preg_match_all('/^BEGIN:VEVENT\s*$(.*?)^END:VEVENT\s*$/ims', (string) $text, $blocks)) {
+        $found = preg_match_all('/^BEGIN:VEVENT\s*$(.*?)^END:VEVENT\s*$/ims', (string) $text, $blocks);
+        if (false === $found) {
+            return null; // expresia a eșuat (de ex. un eveniment uriaș): NU e „calendar gol”, altfel toate rezervările ar fi socotite anulate
+        }
+        if (!$found) {
             return $out;
         }
         foreach ($blocks[1] as $block) {
             if (count($out) >= self::MAX_EVENTS) {
-                break;
+                return null; // prea multe evenimente: refuzăm calendarul (eroare vizibilă), nu tăiem pe tăcute coada (ar fi socotită „anulată”)
             }
             $props = array();
             foreach (explode("\n", trim($block)) as $line) {

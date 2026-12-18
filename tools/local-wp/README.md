@@ -104,3 +104,9 @@ mkdir -p /tmp/gi-ics && python3 -m http.server 9411 --bind 127.0.0.1 --directory
 GI_ICS_DIR=/tmp/gi-ics GI_SHOTS=capturi/rezervari GI_PHP_LOG=wordpress/wp-content/debug.log NODE_PATH="$(npm root -g)" node tools/local-wp/test-1-12-0.js
 ```
 Cu `GI_SHOTS`, capturile (390 și 1440 px) se fac cu `tools/shot.js`, care primește cookie-urile contului prin `GI_SHOT_STATE` (un fișier „storageState” Playwright). Cu `GI_KEEP=1`, datele de probă rămân (pentru depanare).
+
+## Testul citirii calendarelor, fără WordPress (pluginul 1.12.0)
+`test-calendare-parse.php` rulează numai cu PHP și verifică cum citește pluginul un calendar Airbnb sau Booking (iCal): cele trei feluri de rezervări, calendarul gol și, mai ales, că un calendar tăiat, prea mare sau stricat dă eroare în loc să fie luat drept „calendar gol” (altfel toate rezervările unității ar fi socotite anulate).
+```
+php -d memory_limit=1G tools/local-wp/test-calendare-parse.php
+```

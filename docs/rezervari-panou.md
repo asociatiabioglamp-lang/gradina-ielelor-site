@@ -50,7 +50,7 @@ Panoul trece o rezervare de pe site la o unitate (de exemplu Glamping 2) **numai
 | **Administrator** (tu) | tot: liste, grilă, rezervări la telefon, **sume**, **setările** (calendare, emailuri, păstrarea datelor), „Șterge de tot”, istoricul rezervărilor |
 | **Manager de magazin** | tot, **fără sume**, fără setări și fără „Șterge de tot”; vede și istoricul rezervărilor |
 | **Recepție (Grădina)** | liste, grilă, rezervări la telefon, nume, telefoane, persoane, starea plății; **fără sume**, fără setări, fără „Șterge de tot”, fără istoric |
-| **Vânzări (Grădina)** | **numai grila Ocupare** (liber / ocupat), fără nume, telefoane sau note și **fără butoane**. Orice altă adresă din Rezervări îi arată tot grila. Pagina lui doar citește ce e deja în baza de date: nu cere calendarele de la Airbnb sau Booking, iar serverul refuză orice formular trimis de pe contul lui. |
+| **Vânzări (Grădina)** | **numai grila Ocupare** (liber / ocupat, cu sursa și zilele fiecărei ocupări) și avertismentul de rezervare dublă, fără nume, telefoane sau note și **fără butoane**. Orice altă adresă din Rezervări îi arată tot grila. Pagina lui doar citește ce e deja în baza de date: nu cere calendarele de la Airbnb sau Booking, iar serverul refuză orice formular trimis de pe contul lui. |
 | Editor, clienți | nimic |
 
 ## Legarea calendarelor Airbnb și Booking (o singură dată, numai tu)
@@ -61,13 +61,14 @@ Pentru fiecare unitate și fiecare canal îți trebuie **linkul de export al cal
 1. Intri pe airbnb.ro, în modul gazdă, la **Anunțuri** și alegi anunțul (de exemplu Bungalow 2).
 2. Deschizi **Disponibilitate** (sau **Calendar** → setările calendarului) și cauți **„Conectează calendare”** / **„Sincronizarea calendarului”**.
 3. Alegi **„Exportă calendarul”** și **copiezi linkul** (începe cu `https://www.airbnb.` și conține `/calendar/ical/`).
-Numele butoanelor se mai schimbă la Airbnb; dacă nu le găsești, caută în ajutorul Airbnb „export calendar”.
+Se face **din browser, pe computer**, nu din aplicația Airbnb. Calendarul exportat arată rezervările cu „Reserved” (fără nume) și zilele blocate cu „Not available” (inclusiv nopțile închise de regulile anunțului); cuprinde cam un an înainte.
+Numele butoanelor se mai schimbă la Airbnb; dacă nu le găsești, caută în ajutorul Airbnb „export calendar” (pagina oficială: airbnb.com/help/article/99).
 
 ### Booking.com (pentru fiecare tip de cameră / unitate)
 1. Intri în **extranetul Booking** (admin.booking.com).
 2. **Tarife și disponibilitate** → **Sincronizează calendarele** (Sync calendars).
-3. Alegi unitatea, apoi **„Exportă calendarul”** și **copiezi linkul**.
-Atenție: **dacă proprietatea e legată la un channel manager** (cum e 5starDesk), Booking poate ascunde sincronizarea prin calendar. Atunci întrebi 5starDesk dacă îți dă un link de export pentru fiecare unitate (vezi întrebările de la final).
+3. Alegi **„Adaugă o conexiune de calendar”**, dai un nume (de exemplu „Site”), apoi **„Exportă calendarul”** și **copiezi linkul** (începe cu `https://ical.booking.com/`). Booking scrie la toate zilele „CLOSED - Not available”.
+Atenție: **dacă proprietatea e legată la un channel manager** (cum e 5starDesk), Booking poate ascunde sincronizarea prin calendar. Atunci întrebi 5starDesk dacă îți dă un link de export pentru fiecare unitate (vezi întrebările de la final). Ghidurile partenerilor Booking spun și că sincronizarea prin calendar se oferă numai pentru unități care sunt fiecare un tip de cameră cu o singură unitate; **nu am găsit o pagină oficială Booking**, deci se verifică în contul tău.
 
 ### Unde lipești linkurile
 1. Zona echipei → **Rezervări** → jos, **„Setări: calendare (Airbnb, Booking), emailuri, păstrarea datelor”**.
@@ -80,7 +81,7 @@ Ce linkuri primește pagina: numai `https://`, fără port sau parolă în adres
 
 ## Cât de repede apare o rezervare nouă
 - Site-ul citește calendarele **la fiecare 5 minute** (numai pe site-ul principal, vezi „Copia de test”), plus **când deschizi panoul**, dar numai calendarele citite mai demult de 5 minute (pagina se reîncarcă singură dacă e ceva nou), și când apeși **„Actualizează acum”** (cel mult o dată pe minut, pentru toată echipa). Cât timp panoul e deschis, întreabă baza de date la 2–3 minute dacă s-a schimbat ceva (asta nu cere nimic de la Airbnb sau Booking).
-- **Dar Airbnb și Booking nu-și actualizează linkul de export imediat**: o rezervare nouă apare în exportul lor după câteva minute, uneori mai târziu (ei decid, nu noi). Deci „imediat” înseamnă: **cât de repede își actualizează ei exportul, plus cel mult 5 minute** la noi.
+- **Dar Airbnb și Booking nu-și actualizează linkul de export imediat**: o rezervare nouă apare în exportul lor după un timp care poate fi de la câteva minute la **câteva ore** (ei decid, nu noi; Airbnb își reîmprospătează singur calendarele importate la circa 3 ore, iar pentru export sursele citate de noi dau între 15 minute și 12–24 de ore). Pe live se măsoară cu o rezervare de probă. Deci „imediat” înseamnă: **cât de repede își actualizează ei exportul, plus cel mult 5 minute** la noi.
 - Rezervări cu adevărat pe loc (anunțate de Airbnb/Booking în clipa în care se fac) există numai printr-un channel manager legat prin API, de exemplu 5starDesk, dacă oferă așa ceva pentru site-ul nostru.
 
 ### Blând cu Airbnb și Booking
@@ -110,16 +111,16 @@ Tot de aici (WP-Cron) se fac, o dată pe zi, curățenia datelor clienților (ve
 - Când apare o **rezervare dublă** nouă: „[Grădina Ielelor] Atenție, rezervare dublă: Bungalow 2, 12–14 iun: Airbnb și Telefon”.
 - Emailurile nu au nume sau telefoane: numai unitatea și zilele.
 - Pleacă la **adresa de administrare a site-ului**, dacă nu scrii alta în Setări. Le oprești debifând „Trimite un email…” în aceeași pagină.
-- La prima citire a unui calendar nu pleacă nimic: rezervările care erau deja acolo nu sunt „noi”.
+- La prima citire a unui calendar nu pleacă emailuri pentru rezervările care erau deja acolo (nu sunt „noi”). **Excepție:** o rezervare dublă găsită chiar la prima citire se anunță.
 - Pleacă numai de pe site-ul principal, niciodată de pe o copie de test.
 
 ## Datele clienților (nume, telefoane, note)
 - **Se șterg singure**: la **90 de zile** după plecare (sau după anulare), numele, telefonul și nota se șterg, o dată pe zi, atât la rezervările la telefon, cât și la ce a scris echipa pe rezervările din Airbnb și Booking. Rămân unitatea, zilele, starea plății și suma (pentru socoteli). Termenul îl schimbi în Setări → **„Datele clienților”** (între 1 și 1095 de zile).
-- Zilele din calendarele Airbnb și Booking mai vechi de termenul acesta nu se mai păstrează deloc.
+- Evenimentele din calendarele Airbnb și Booking terminate de mai mult decât termenul acesta nu se mai adaugă, iar la cele vechi deja salvate se șterg numele, telefonul și nota. Rămân doar unitatea și zilele (fără date personale).
 - **„Șterge de tot”** (numai tu): rezervarea la telefon dispare cu totul, oricând.
 - **Când un client cere datele lui sau ștergerea lor** (GDPR): în administrarea WordPress, **Unelte → Exportă datele personale** sau **Unelte → Șterge datele personale**, cu adresa de email a clientului (ca până acum pentru comenzi). Panoul se alătură acestor unelte:
   - site-ul caută **telefonul și numele** clientului în comenzile și contul lui de pe site (după adresa de email);
-  - **exportul** cuprinde rezervările la telefon și notele echipei cu **același telefon** sau **exact același nume**;
+  - **exportul** cuprinde rezervările la telefon și notele echipei cu **exact același telefon**, cu starea și suma (numele singur nu ajunge: două persoane pot avea același nume și exportul se poate trimite clientului);
   - **ștergerea** atinge numai rândurile cu **exact același telefon** (+40 744 … = 0744 …), ca să nu ștergem din greșeală datele altcuiva cu același nume. Numele, telefonul și nota se golesc, zilele rămân;
   - dacă clientul n-a comandat niciodată pe site (de exemplu a sunat doar), site-ul nu-i știe telefonul și îți spune asta: atunci cauți rezervarea lui în panou și folosești „Șterge de tot” (sau golești numele și telefonul din „Modifică”).
 

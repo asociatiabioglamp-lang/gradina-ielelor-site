@@ -380,30 +380,42 @@ final class GI_Rezervari_Panou {
 
     /* ---------- Rezervările de pe site (WooCommerce + BRW) ---------- */
 
-    /** Categoria unui produs rezervat, după categoria produsului din WooCommerce și după nume. */
+    /** Categoria unui produs rezervat: întâi după numele rândului și titlul produsului, apoi (numai dacă numele nu spune nimic) după categoriile produsului. */
     private static function item_category($name, $product_id) {
         $hay = (string) $name;
         if ($product_id) {
             $hay .= ' ' . get_the_title($product_id);
+        }
+        $cat = self::category_from_text($hay);
+        if ('alta' === $cat && $product_id) {
+            // Categoriile se citesc la urmă: o categorie largă („Camping & rulote”, „Cazare: glamping și bungalow”) ar trece un Cort la rulote sau un Glamping la bungalow.
             $terms = get_the_terms($product_id, 'product_cat');
+            $tax = '';
             if (is_array($terms)) {
                 foreach ($terms as $t) {
-                    $hay .= ' ' . $t->slug . ' ' . $t->name;
+                    $tax .= ' ' . $t->slug . ' ' . $t->name;
                 }
             }
-        }
-        $hay = strtolower(remove_accents($hay));
-        $cat = 'alta';
-        if (false !== strpos($hay, 'bungal')) {
-            $cat = 'bungalow';
-        } elseif (false !== strpos($hay, 'glamp')) {
-            $cat = 'glamping';
-        } elseif (preg_match('/rulot|caravan|camper/', $hay)) {
-            $cat = 'rulota';
-        } elseif (preg_match('/camp|cort|tent/', $hay)) {
-            $cat = 'camping';
+            $cat = self::category_from_text($tax);
         }
         return (string) apply_filters('gi_rezervari_categorie_comanda', $cat, $name, $product_id);
+    }
+
+    private static function category_from_text($hay) {
+        $hay = strtolower(remove_accents((string) $hay));
+        if (false !== strpos($hay, 'bungal')) {
+            return 'bungalow';
+        }
+        if (false !== strpos($hay, 'glamp')) {
+            return 'glamping';
+        }
+        if (preg_match('/rulot|caravan|camper/', $hay)) {
+            return 'rulota';
+        }
+        if (preg_match('/camp|cort|tent/', $hay)) {
+            return 'camping';
+        }
+        return 'alta';
     }
 
     /** Câte unități s-au rezervat pe rândul acesta (câmpul „Cantitate” pus de modulul de rezervări, altfel cantitatea din comandă). */
@@ -460,6 +472,9 @@ final class GI_Rezervari_Panou {
     }
 
     private static function site_pay($order) {
+        if ((float) $order->get_total() <= 0) {
+            return 'integral'; // acoperită de un voucher (sau fără preț): nu e nimic de încasat la sosire, chiar dacă a rămas metoda „la locație”
+        }
         if (GI_Rezervari::is_pay_on_site($order)) {
             return 'la_sosire';
         }
@@ -569,11 +584,15 @@ final class GI_Rezervari_Panou {
         $now = time();
         $ids = wc_get_orders(array('type' => 'shop_order', 'status' => array('processing', 'completed', 'on-hold'), 'limit' => 5000, 'return' => 'ids', 'date_created' => '>' . ($now - 450 * DAY_IN_SECONDS)));
         $map = array();
+        $n = 0;
         foreach ((array) $ids as $id) {
             $o = wc_get_order($id);
             $r = $o ? self::site_records($o) : array();
             if ($r) {
                 $map[(int) $id] = $r;
+            }
+            if (0 === ++$n % 50 && function_exists('wp_cache_flush_runtime')) {
+                wp_cache_flush_runtime(); // un istoric mare de comenzi nu umple memoria în timpul citirii din fundal
             }
         }
         update_option(self::SITE_QUEUE, array(), false);
@@ -659,7 +678,7 @@ final class GI_Rezervari_Panou {
         $out = array();
         $units = self::phone_units();
         $money = $people && self::can_money();
-        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'suprapus' => false, 'tip_calendar' => '');
+        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'oglinda_posibila' => false, 'suprapus' => false, 'tip_calendar' => '');
 
         // Site
         foreach (self::site_index() as $order_id => $rows) {
@@ -788,7 +807,13 @@ final class GI_Rezervari_Panou {
         $sure_list = ($lo < $from || $hi > $to) ? self::collect($lo, $hi, false) : $list;
         $nights = array();
         $stays = array();
+        $loose = array(); // rezervările de pe site FĂRĂ unitate: pe categorie și noapte (5starDesk le închide pe Booking, dar nu știm care unitate)
         foreach ($sure_list as $b) {
+            if ('rezervare' === $b['tip'] && 'site' === $b['sursa'] && '' === $b['unitate']) {
+                for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
+                    $loose[$b['categorie']][$d] = true;
+                }
+            }
             if ('rezervare' !== $b['tip'] || '' === $b['unitate']) {
                 continue;
             }
@@ -800,7 +825,7 @@ final class GI_Rezervari_Panou {
         foreach ($closures as $i) {
             $b = $list[$i];
             $unit = $b['unitate'];
-            if (empty($stays[$unit])) {
+            if (empty($stays[$unit]) && empty($loose[$b['categorie']])) {
                 continue;
             }
             $covered = true;
@@ -815,7 +840,22 @@ final class GI_Rezervari_Panou {
                 $list[$i]['oglinda'] = true;
                 continue;
             }
-            if ('ocupat' === $b['tip']) {
+            if (!empty($loose[$b['categorie']])) {
+                // Fiecare noapte e explicată de o rezervare din altă sursă, pe aceeași unitate, SAU de o rezervare de pe site fără unitate din aceeași
+                // categorie: poate fi oglinda ei. Rămâne vizibilă (nu o ascundem), dar nu e „Nou” și nu trimite email.
+                $maybe = true;
+                for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
+                    $by = isset($nights[$unit][$d]) ? array_keys($nights[$unit][$d]) : array();
+                    if (!array_diff($by, array($b['sursa'])) && empty($loose[$b['categorie']][$d])) {
+                        $maybe = false;
+                        break;
+                    }
+                }
+                if ($maybe) {
+                    $list[$i]['oglinda_posibila'] = true;
+                }
+            }
+            if ('ocupat' === $b['tip'] && !empty($stays[$unit])) {
                 foreach ($stays[$unit] as $a) {
                     if ($a['sursa'] !== $b['sursa'] && $a['sosire'] < $b['plecare'] && $b['sosire'] < $a['plecare']) {
                         $list[$i]['suprapus'] = true;
@@ -973,9 +1013,21 @@ final class GI_Rezervari_Panou {
                 $texts[$k] = 'Prea multe rezervări: ' . self::capacity_text($x);
             }
         }
+        // Ce știm deja: cheie => ultima oră la care s-a văzut. O rezervare dublă care dispare o clipă (de ex. un calendar citit gol o dată) și
+        // revine în 24 de ore NU se anunță a doua oară. (Înainte: listă simplă de chei; o citim și pe aceea.)
         $known = get_option(self::KNOWN_CONFLICTS, null);
+        $seen = array();
+        if (is_array($known)) {
+            foreach ($known as $k => $v) {
+                if (is_int($k)) {
+                    $seen[(string) $v] = time(); // formatul vechi (listă)
+                } else {
+                    $seen[(string) $k] = (int) $v;
+                }
+            }
+        }
         if ($notify && is_array($known)) {
-            $new = array_unique(array_values(array_intersect_key($texts, array_flip(array_diff($keys, $known)))));
+            $new = array_unique(array_values(array_intersect_key($texts, array_flip(array_diff($keys, array_keys($seen))))));
             if ($new) {
                 $subject = 1 === count($new) ? 'Atenție, ' . lcfirst($new[0]) : 'Atenție: ' . count($new) . ' rezervări duble sau prea multe rezervări';
                 $body = implode("\n", $new) . "\n\n"
@@ -984,7 +1036,16 @@ final class GI_Rezervari_Panou {
                 GI_Ical::mail($subject, $body);
             }
         }
-        update_option(self::KNOWN_CONFLICTS, array_slice(array_values(array_unique($keys)), 0, 1000), false);
+        $now = time();
+        foreach ($keys as $k) {
+            $seen[(string) $k] = $now;
+        }
+        foreach ($seen as $k => $ts) {
+            if ($now - (int) $ts > DAY_IN_SECONDS) {
+                unset($seen[$k]);
+            }
+        }
+        update_option(self::KNOWN_CONFLICTS, array_slice($seen, 0, 1000, true), false);
     }
 
     /**
@@ -1022,7 +1083,7 @@ final class GI_Rezervari_Panou {
             }
             $mirror = array();
             foreach (self::bookings($lo, $hi, false) as $b) {
-                if ($b['oglinda'] && in_array($b['sursa'], array('airbnb', 'booking'), true)) {
+                if (($b['oglinda'] || $b['oglinda_posibila']) && in_array($b['sursa'], array('airbnb', 'booking'), true)) {
                     $mirror[(int) $b['id']] = true;
                 }
             }
@@ -1250,7 +1311,7 @@ final class GI_Rezervari_Panou {
             }
         }
         if (!self::exists()) {
-            GI_Zona::flash(array('errors' => array('Tabelul rezervărilor lipsește, deci nu se poate salva. Spune-i lui Claude (probabil contul de bază de date nu are drept să creeze tabele).')));
+            GI_Zona::flash(array('errors' => array('Tabelul rezervărilor lipsește, deci nu se poate salva. Spune-i persoanei care întreține site-ul (probabil contul de bază de date nu are drept să creeze tabele).')));
             GI_Zona::go('rezervari');
         }
         $in = array(
@@ -1334,7 +1395,7 @@ final class GI_Rezervari_Panou {
         }
         if (!$done || !$new_id) {
             self::$sticky = $in;
-            GI_Zona::inline(array('errors' => array('Nu s-a putut salva. Încearcă din nou; dacă se repetă, spune-i lui Claude.')));
+            GI_Zona::inline(array('errors' => array('Nu s-a putut salva. Încearcă din nou; dacă se repetă, spune-i persoanei care întreține site-ul.')));
             return;
         }
         if (class_exists('GI_Istoric')) {
@@ -1497,7 +1558,7 @@ final class GI_Rezervari_Panou {
             return;
         }
         if (!self::exists()) {
-            echo '<div class="gi-zona-notice gi-zona-err" role="alert">Tabelele rezervărilor lipsesc, deci rezervările la telefon și calendarele Airbnb/Booking nu se pot păstra. Spune-i lui Claude (probabil contul de bază de date nu are drept să creeze tabele).</div>';
+            echo '<div class="gi-zona-notice gi-zona-err" role="alert">Tabelele rezervărilor lipsesc, deci rezervările la telefon și calendarele Airbnb/Booking nu se pot păstra. Spune-i persoanei care întreține site-ul (probabil contul de bază de date nu are drept să creeze tabele).</div>';
         }
         if (!self::can_full()) {
             // Vânzări: numai grila (liber / ocupat), fără nume, telefoane sau note, oricare ar fi adresa cerută.
@@ -2258,7 +2319,7 @@ final class GI_Rezervari_Panou {
 
     public static function privacy_export($email, $page = 1) {
         $items = array();
-        foreach (self::privacy_rows(self::privacy_keys($email), true) as $x) {
+        foreach (self::privacy_rows(self::privacy_keys($email), false) as $x) {
             $r = $x['row'];
             $data = array(
                 array('name' => 'Sursa', 'value' => 'telefon' === $x['tabel'] ? 'rezervare la telefon' : GI_Ical::channel_label((string) $r->sursa)),
@@ -2269,6 +2330,8 @@ final class GI_Rezervari_Panou {
                 array('name' => 'Telefon', 'value' => (string) $r->telefon),
                 array('name' => 'Persoane', 'value' => (string) (int) $r->persoane),
                 array('name' => 'Notă', 'value' => (string) $r->nota),
+                array('name' => 'Starea', 'value' => isset($r->stare) ? (string) $r->stare : ''),
+                array('name' => 'Suma', 'value' => isset($r->suma) && null !== $r->suma ? (string) $r->suma : ''),
             );
             $items[] = array('group_id' => 'gi-rezervari', 'group_label' => 'Rezervări (Grădina Ielelor)', 'item_id' => 'gi-rez-' . $x['tabel'] . '-' . (int) $r->id, 'data' => $data);
         }

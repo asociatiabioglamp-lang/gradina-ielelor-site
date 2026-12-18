@@ -283,14 +283,26 @@ final class GI_Rezervari {
             $label = trim(wp_strip_all_tags((string) $meta->display_key));
             $value = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $meta->display_value)));
             $out['detalii'][] = array('eticheta' => $label, 'valoare' => $value);
-            if (1 === preg_match('/check\s*-?\s*in|sosire|arriv/i', $label) && '' === $out['sosire']) {
+            if (1 === preg_match('/check\s*-?\s*in|sosire|arriv|pick\s*-?\s*up\s+date/i', $label) && '' === $out['sosire']) {
                 $out['sosire'] = self::parse_date($value);
-            } elseif (1 === preg_match('/check\s*-?\s*out|plecare|depart/i', $label) && '' === $out['plecare']) {
+            } elseif (1 === preg_match('/check\s*-?\s*out|plecare|depart|drop\s*-?\s*off\s+date|pick\s*-?\s*off\s+date/i', $label) && '' === $out['plecare']) {
                 $out['plecare'] = self::parse_date($value);
             } elseif (1 === preg_match('/adul[tțţ]|adult|persoan[eă]\s+de\s+la\s+14/iu', $label) && null === $out['adulti']) { // „Adulți” se scrie cu ț, deci „adult” singur nu l-ar prinde; din 1.11.3 eticheta poate fi și „Persoane de la 14 ani” (sub 14 ani e gratuit)
                 $out['adulti'] = (int) $value;
             } elseif (1 === preg_match('/copi|child|minor/iu', $label) && null === $out['copii']) {
                 $out['copii'] = (int) $value;
+            }
+        }
+        // Dacă etichetele nu au dat datele (alt text decât „Check in” / „Check out”), se încearcă cheile interne ale modulului de rezervări (ca la early booking).
+        $keys = array('sosire' => array('ovabrw_pickup_date', 'ovabrw_checkin_date'), 'plecare' => array('ovabrw_pickoff_date', 'ovabrw_dropoff_date', 'ovabrw_checkout_date'));
+        foreach ($keys as $field => $names) {
+            foreach ($names as $k) {
+                foreach (array($k, '_' . $k) as $meta_key) {
+                    $v = '' === $out[$field] ? $item->get_meta($meta_key, true) : '';
+                    if (is_scalar($v) && '' !== (string) $v) {
+                        $out[$field] = self::parse_date((string) $v);
+                    }
+                }
             }
         }
         return $out;
