@@ -266,7 +266,7 @@ gi_part('header');
                     <h2 id="location-title">Cum ajungi</h2>
                     <p>Sâmbăta de Sus, județul Brașov, la baza Munților Făgăraș. Destul de departe de oraș cât să conteze, destul de aproape cât să ajungi ușor.</p>
                     <div class="gi-location-actions">
-                        <a class="button button-outline" href="https://www.google.com/maps/search/?api=1&amp;query=Gradina+Ielelor+Sambata+de+Sus" target="_blank" rel="noopener noreferrer">Deschide în Google Maps <?php echo gi_icon('arrow-up-right'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+                        <a class="button button-outline" href="https://www.google.com/maps/search/?api=1&amp;query=45.71818%2C24.81233" target="_blank" rel="noopener noreferrer">Deschide în Google Maps <?php echo gi_icon('arrow-up-right'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
                         <a class="gi-text-link" href="tel:+40721333164"><?php echo gi_icon('phone'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> 0721 333 164</a>
                     </div>
                 </div>

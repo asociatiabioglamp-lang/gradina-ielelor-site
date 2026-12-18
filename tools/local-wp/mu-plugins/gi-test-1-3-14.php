@@ -29,6 +29,8 @@ add_action('init', function () {
             'graph' => apply_filters('wpseo_schema_graph', $graph),
             'org' => apply_filters('wpseo_schema_organization', array('@type' => 'Organization', 'name' => 'Grădina Ielelor')),
             'org_cu_telefon' => apply_filters('wpseo_schema_organization', array('@type' => 'Organization', 'telephone' => '+40000000000')),
+            'org_cu_geo' => apply_filters('wpseo_schema_organization', array('@type' => 'Organization', 'geo' => array('@type' => 'GeoCoordinates', 'latitude' => 1, 'longitude' => 2))),
+            'org_json' => wp_json_encode(apply_filters('wpseo_schema_organization', array('@type' => 'Organization', 'name' => 'Grădina Ielelor'))),
             'exclude' => apply_filters('wpseo_exclude_from_sitemap_by_post_ids', array(7)),
             'entry_scos' => apply_filters('wpseo_sitemap_entry', array('loc' => 'x'), 'post', (object) array('ID' => (int) (isset($_GET['id']) ? $_GET['id'] : 0))), // phpcs:ignore
             'entry_pastrat' => apply_filters('wpseo_sitemap_entry', array('loc' => 'x'), 'post', (object) array('ID' => 999999)),

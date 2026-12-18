@@ -4,6 +4,10 @@ if (!defined('ABSPATH')) {
 }
 
 final class GI_SEO {
+    /** Coordonatele porții Grădinii (proprietarul, 18.12.2026). Aceleași sunt în linkurile „Deschide în Google Maps” (templates/offer.php, content/pagini/contact.html). */
+    const GEO_LAT = 45.71818;
+    const GEO_LNG = 24.81233;
+
     public static function init() {
         add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
         add_action('wp_head', array(__CLASS__, 'fallback_metadata'), 2);
@@ -337,7 +341,8 @@ final class GI_SEO {
     }
 
     /**
-     * „Organizație” din datele structurate Yoast devine și „Camping”, cu telefon, email și localitate, numai din ce e deja public pe site.
+     * „Organizație” din datele structurate Yoast devine și „Camping”, cu telefon, email, localitate și coordonatele porții
+     * (45.71818, 24.81233, confirmate de proprietar pe 18.12.2026; aceleași ca în linkurile „Deschide în Google Maps”).
      * Valorile completate deja în Yoast nu se schimbă.
      */
     public static function organization_schema($data) {
@@ -361,6 +366,13 @@ final class GI_SEO {
                 'addressLocality' => 'Sâmbăta de Sus',
                 'addressRegion' => 'Brașov',
                 'addressCountry' => 'RO',
+            );
+        }
+        if (empty($data['geo'])) {
+            $data['geo'] = array(
+                '@type' => 'GeoCoordinates',
+                'latitude' => self::GEO_LAT,
+                'longitude' => self::GEO_LNG,
             );
         }
         return $data;

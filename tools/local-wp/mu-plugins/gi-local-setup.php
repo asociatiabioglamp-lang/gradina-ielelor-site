@@ -5,7 +5,7 @@
  * cu textul din docs/pagini-continut.md (marcaj de blocuri, exact ca în editorul WordPress).
  */
 add_action('init', function () {
-    if (get_option('gi_local_setup_done') === '21') {
+    if (get_option('gi_local_setup_done') === '22') {
         return;
     }
     $active = (array) get_option('active_plugins', array());
@@ -81,7 +81,7 @@ add_action('init', function () {
     update_option('woocommerce_ship_to_countries', 'disabled');
 
     flush_rewrite_rules();
-    update_option('gi_local_setup_done', '21');
+    update_option('gi_local_setup_done', '22');
 }, 99);
 
 // Paginile legale ale site-ului actual (aceleași adrese ca pe live) și pagina de blog, pentru linkurile din subsol.
@@ -742,7 +742,7 @@ GI_REGULAMENT
 
 <!-- wp:buttons -->
 <div class="wp-block-buttons"><!-- wp:button {"className":"is-style-outline"} -->
-<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="https://www.google.com/maps/search/?api=1&amp;query=Gradina+Ielelor+Sambata+de+Sus" target="_blank" rel="noreferrer noopener">Deschide în Google Maps</a></div>
+<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="https://www.google.com/maps/search/?api=1&amp;query=45.71818%2C24.81233" target="_blank" rel="noreferrer noopener">Deschide în Google Maps</a></div>
 <!-- /wp:button --></div>
 <!-- /wp:buttons -->
 

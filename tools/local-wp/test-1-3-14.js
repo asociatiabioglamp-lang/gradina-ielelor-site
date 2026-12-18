@@ -130,6 +130,8 @@ const has = (t, s) => t.includes(s);
   ok(seo.graph[0]['@id'] === realOrigin + '/shop/#webpage' && seo.graph[0].nested.x === realOrigin + '/shop/#breadcrumb' && seo.graph[0].nested.ok === 'https://exemplu.ro/pagina/', 'SEO: în datele structurate, „dev24” (și în arbori) → adresa reală; alte adrese neatinse');
   ok(Array.isArray(seo.org['@type']) && seo.org['@type'].includes('Campground') && seo.org['@type'].includes('Organization') && seo.org.telephone === '+40721333164' && seo.org.address.addressLocality === 'Sâmbăta de Sus' && seo.org.email === 'rezervari@gradina-ielelor.ro', 'SEO: Organizația devine și „Campground”, cu telefon, email și localitate');
   ok(seo.org_cu_telefon.telephone === '+40000000000', 'SEO: un telefon deja completat în Yoast nu se schimbă');
+  ok(seo.org.geo && seo.org.geo['@type'] === 'GeoCoordinates' && seo.org.geo.latitude === 45.71818 && seo.org.geo.longitude === 24.81233 && /"latitude":45\.71818,"longitude":24\.81233/.test(seo.org_json), 'SEO: Organizația are coordonatele porții, ca numere (GeoCoordinates 45.71818, 24.81233; proprietarul, 18.12.2026)');
+  ok(seo.org_cu_geo.geo.latitude === 1 && seo.org_cu_geo.geo.longitude === 2, 'SEO: coordonatele deja completate în Yoast nu se schimbă');
   ok(seo.entry_loc.loc === realOrigin + '/x/', 'SEO: adresa din harta site-ului cu „dev24” → adresa reală');
   ok(seo.og_image === realOrigin + '/wp-content/uploads/a.jpg', 'SEO: imaginea og:image cu „dev24” → adresa reală');
   ok(seo.host_lung === 'https://dev24.gradina-ielelor.ro.exemplu.com/x/', 'SEO: o adresă străină care doar începe la fel ca „dev24” NU se schimbă');
