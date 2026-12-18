@@ -47,6 +47,13 @@ Risc: **rezervare dublă** (aceeași unitate vândută pe două canale) și info
 
 Revenirea (dacă ceva nu merge): pașii R1–R4 din `docs/lansare.md`. Atenție: **nu se folosește „Șterge” la modul**, ci dezactivarea.
 
+## 5a. De ținut minte (de la sesiunea principală, 18.12.2026)
+- **1.11.4 își schimbă încă head-ul**: va primi un commit (coordonatele porții în linkul de hartă din subsol, două teste reparate). Când anunță noul head, fuziunea panoului se reface peste el. Arhiva 1.11.4 se schimbă odată cu el.
+- **Rezervare plătită integral cu voucher** apare la administrator „0 lei”, fără explicație. Propunere: sub sumă, un rând cu reducerile (de exemplu „Early booking 2027 (−25%): −225 · voucher: −675”). De decis; nu e făcut.
+- **Textele cu „Copiii sub 14 ani nu plătesc”** (întrebarea „Cât costă o noapte?” de la Camping și textul early booking) nu au fost aduse la formularea „au acces gratuit” decisă de proprietară. De hotărât cu ea.
+- **Eticheta „peste 14 ani”** din modulul de rezervări nu e recunoscută la numărarea persoanelor din panou (numai „de la 14 ani”). De verificat cu o captură a unei comenzi reale.
+- **La instalarea 1.11.4 pe live:** linkul „Deschide în Google Maps” din pagina Contact se schimbă de mână, în editor, pentru că pagina se desenează din conținutul ei din WordPress.
+
 ## 6a. Cine lucrează la ce (agenți specializați, numai citire și teste locale)
 | Rol | Ce verifică | Ramură / rezultat |
 |---|---|---|
