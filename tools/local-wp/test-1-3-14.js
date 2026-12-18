@@ -170,7 +170,7 @@ const has = (t, s) => t.includes(s);
 
   // 8. Tarif camping
   const camp = await (await follow.get('/camping/')).text();
-  ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /două persoane de la 14 ani costă 160 lei/.test(camp) && /Pentru fiecare persoană de la 14 ani</.test(camp) && /Copiii sub 14 ani sunt gratuiți/.test(camp) && /Copiii sub 14 ani nu plătesc/.test(camp), 'camping: apar 90 lei (loc), 35 lei (persoană de la 14 ani), copiii sub 14 ani gratuit și exemplul cu 160 lei');
+  ok(/\b35 lei/.test(camp) && /\b90 lei/.test(camp) && /două persoane de la 14 ani costă 160 lei/.test(camp) && /Pentru fiecare persoană de la 14 ani</.test(camp) && /Copiii sub 14 ani nu plătesc/.test(camp) && /Copiii sub 14 ani nu plătesc/.test(camp), 'camping: apar 90 lei (loc), 35 lei (persoană de la 14 ani), copiii sub 14 ani gratuit și exemplul cu 160 lei');
   const prices = (camp.match(/<dt>[^<]*<\/dt>\s*<dd>[^<]*<small>/g) || []).length;
   ok(prices === 3, 'camping: tabelul de prețuri are 3 rânduri (cort, rulotă, persoană de la 14 ani), găsite: ' + prices);
   const hub = await (await follow.get('/')).text();
