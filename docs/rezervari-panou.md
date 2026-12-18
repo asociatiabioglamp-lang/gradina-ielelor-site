@@ -111,7 +111,7 @@ Tot de aici (WP-Cron) se fac, o dată pe zi, curățenia datelor clienților (ve
 - Când apare o **rezervare dublă** nouă: „[Grădina Ielelor] Atenție, rezervare dublă: Bungalow 2, 12–14 iun: Airbnb și Telefon”.
 - Emailurile nu au nume sau telefoane: numai unitatea și zilele.
 - Pleacă la **adresa de administrare a site-ului**, dacă nu scrii alta în Setări. Le oprești debifând „Trimite un email…” în aceeași pagină.
-- La prima citire a unui calendar nu pleacă emailuri pentru rezervările care erau deja acolo (nu sunt „noi”). **Excepție:** o rezervare dublă găsită chiar la prima citire se anunță.
+- La prima citire a unui calendar nu pleacă emailuri pentru ce era deja acolo (nu sunt „noi”). O rezervare dublă existentă apare oricum în roșu în panou; emailul pleacă numai pentru cele apărute după aceea.
 - Pleacă numai de pe site-ul principal, niciodată de pe o copie de test.
 
 ## Datele clienților (nume, telefoane, note)
@@ -119,7 +119,7 @@ Tot de aici (WP-Cron) se fac, o dată pe zi, curățenia datelor clienților (ve
 - Evenimentele din calendarele Airbnb și Booking terminate de mai mult decât termenul acesta nu se mai adaugă, iar la cele vechi deja salvate se șterg numele, telefonul și nota. Rămân doar unitatea și zilele (fără date personale).
 - **„Șterge de tot”** (numai tu): rezervarea la telefon dispare cu totul, oricând.
 - **Când un client cere datele lui sau ștergerea lor** (GDPR): în administrarea WordPress, **Unelte → Exportă datele personale** sau **Unelte → Șterge datele personale**, cu adresa de email a clientului (ca până acum pentru comenzi). Panoul se alătură acestor unelte:
-  - site-ul caută **telefonul și numele** clientului în comenzile și contul lui de pe site (după adresa de email);
+  - site-ul caută **telefonul** clientului în comenzile și contul lui de pe site (după adresa de email);
   - **exportul** cuprinde rezervările la telefon și notele echipei cu **exact același telefon**, cu starea și suma (numele singur nu ajunge: două persoane pot avea același nume și exportul se poate trimite clientului);
   - **ștergerea** atinge numai rândurile cu **exact același telefon** (+40 744 … = 0744 …), ca să nu ștergem din greșeală datele altcuiva cu același nume. Numele, telefonul și nota se golesc, zilele rămân;
   - dacă clientul n-a comandat niciodată pe site (de exemplu a sunat doar), site-ul nu-i știe telefonul și îți spune asta: atunci cauți rezervarea lui în panou și folosești „Șterge de tot” (sau golești numele și telefonul din „Modifică”).

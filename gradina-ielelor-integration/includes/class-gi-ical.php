@@ -670,6 +670,9 @@ final class GI_Ical {
             return null;
         }
         $text = preg_replace("/\n[ \t]/", '', $text); // rândurile continuate (care încep cu spațiu) se lipesc de cel dinainte
+        if (null === $text) {
+            return null; // expresia a eșuat (text prea mare): nu e „calendar gol”
+        }
         $out = array();
         $found = preg_match_all('/^BEGIN:VEVENT\s*$(.*?)^END:VEVENT\s*$/ims', (string) $text, $blocks);
         if (false === $found) {

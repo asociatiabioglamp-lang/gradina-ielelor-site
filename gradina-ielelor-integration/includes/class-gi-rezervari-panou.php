@@ -33,7 +33,7 @@ final class GI_Rezervari_Panou {
     const DB_OPTION = 'gi_rez_db';
     const DB_VERSION = '1';
     const SITE_INDEX = 'gi_rez_site_index';
-    const INDEX_VERSION = 1;
+    const INDEX_VERSION = 2; // 2 = 1.12.0 după verificare: categoria din nume, etichete Pick-up/Drop-off, comenzi acoperite de voucher
     /** Opțiune mică: comenzile schimbate de recitit (se scrie la plată, deci trebuie să fie ușoară). */
     const SITE_QUEUE = 'gi_rez_site_coada';
     /** Când s-a schimbat ultima dată ceva în lista rezervărilor de pe site (pentru reîncărcarea paginii). */
@@ -678,7 +678,7 @@ final class GI_Rezervari_Panou {
         $out = array();
         $units = self::phone_units();
         $money = $people && self::can_money();
-        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'oglinda_posibila' => false, 'suprapus' => false, 'tip_calendar' => '');
+        $base = array('cheie' => '', 'sursa' => '', 'tip' => 'rezervare', 'unitate' => '', 'categorie' => 'alta', 'eticheta' => '', 'sosire' => '', 'plecare' => '', 'cantitate' => 1, 'plata' => '', 'persoane' => null, 'nume' => '', 'telefon' => '', 'nota' => '', 'suma' => '', 'nou' => false, 'link' => '', 'id' => 0, 'oglinda' => false, 'suprapus' => false, 'tip_calendar' => '');
 
         // Site
         foreach (self::site_index() as $order_id => $rows) {
@@ -807,13 +807,7 @@ final class GI_Rezervari_Panou {
         $sure_list = ($lo < $from || $hi > $to) ? self::collect($lo, $hi, false) : $list;
         $nights = array();
         $stays = array();
-        $loose = array(); // rezervările de pe site FĂRĂ unitate: pe categorie și noapte (5starDesk le închide pe Booking, dar nu știm care unitate)
         foreach ($sure_list as $b) {
-            if ('rezervare' === $b['tip'] && 'site' === $b['sursa'] && '' === $b['unitate']) {
-                for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
-                    $loose[$b['categorie']][$d] = true;
-                }
-            }
             if ('rezervare' !== $b['tip'] || '' === $b['unitate']) {
                 continue;
             }
@@ -825,7 +819,7 @@ final class GI_Rezervari_Panou {
         foreach ($closures as $i) {
             $b = $list[$i];
             $unit = $b['unitate'];
-            if (empty($stays[$unit]) && empty($loose[$b['categorie']])) {
+            if (empty($stays[$unit])) {
                 continue;
             }
             $covered = true;
@@ -840,22 +834,7 @@ final class GI_Rezervari_Panou {
                 $list[$i]['oglinda'] = true;
                 continue;
             }
-            if (!empty($loose[$b['categorie']])) {
-                // Fiecare noapte e explicată de o rezervare din altă sursă, pe aceeași unitate, SAU de o rezervare de pe site fără unitate din aceeași
-                // categorie: poate fi oglinda ei. Rămâne vizibilă (nu o ascundem), dar nu e „Nou” și nu trimite email.
-                $maybe = true;
-                for ($d = max($b['sosire'], $lo); $d < $b['plecare'] && $d < $hi; $d = self::add_days($d, 1)) {
-                    $by = isset($nights[$unit][$d]) ? array_keys($nights[$unit][$d]) : array();
-                    if (!array_diff($by, array($b['sursa'])) && empty($loose[$b['categorie']][$d])) {
-                        $maybe = false;
-                        break;
-                    }
-                }
-                if ($maybe) {
-                    $list[$i]['oglinda_posibila'] = true;
-                }
-            }
-            if ('ocupat' === $b['tip'] && !empty($stays[$unit])) {
+            if ('ocupat' === $b['tip']) {
                 foreach ($stays[$unit] as $a) {
                     if ($a['sursa'] !== $b['sursa'] && $a['sosire'] < $b['plecare'] && $b['sosire'] < $a['plecare']) {
                         $list[$i]['suprapus'] = true;
@@ -1045,6 +1024,7 @@ final class GI_Rezervari_Panou {
                 unset($seen[$k]);
             }
         }
+        arsort($seen); // dacă sunt peste 1000, rămân cele mai recente (nu se mai anunță a doua oară ce s-a văzut acum)
         update_option(self::KNOWN_CONFLICTS, array_slice($seen, 0, 1000, true), false);
     }
 
@@ -1083,7 +1063,7 @@ final class GI_Rezervari_Panou {
             }
             $mirror = array();
             foreach (self::bookings($lo, $hi, false) as $b) {
-                if (($b['oglinda'] || $b['oglinda_posibila']) && in_array($b['sursa'], array('airbnb', 'booking'), true)) {
+                if ($b['oglinda'] && in_array($b['sursa'], array('airbnb', 'booking'), true)) {
                     $mirror[(int) $b['id']] = true;
                 }
             }
