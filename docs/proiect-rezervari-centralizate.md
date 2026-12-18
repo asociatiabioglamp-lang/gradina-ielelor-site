@@ -88,7 +88,7 @@ Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică s
 | Calendarele sunt actualizate cu întârziere de Airbnb și Booking | Spunem asta pe pagină; pentru semnal pe loc ar trebui o legătură prin API (etapa 5starDesk) |
 | Booking scrie la toate „închis”, fără să arate dacă e rezervare sau zile blocate | Etichetă „rezervare sau zile blocate?”; echipa alege ce este |
 | Rezervări de pe site „fără unitate” sau cu alte etichete decât cele așteptate | Se numără pe categorie; panoul ar putea arăta zero rezervări de pe site fără să dea eroare. Se verifică cu o captură a unei comenzi reale înainte de live |
-| Comandă plătită, dar rămasă „În așteptare” (confirmarea NETOPIA nu a ajuns) | Nu se numără în panou (numai „În curs”, „Finalizată” și „În așteptare plată la locație”). Se arată ca o notă în ghid |
+| Comandă plătită, dar rămasă „În așteptare” (confirmarea NETOPIA nu a ajuns) | Nu se numără în panou (se numără numai comenzile „Processing”, „Completed” și „On hold”). De trecut în ghid |
 | Un calendar vine tăiat sau stricat | Panoul păstrează datele de la ultima citire bună și arată eroarea (corectat în ramura de lucru) |
 | Un export Airbnb sau Booking vine cu întârziere de ore | Se spune pe pagină; semnal imediat ar cere legarea prin API cu 5starDesk (etapa următoare) |
 | Date personale (nume, telefon) | Ștergere automată după 90 de zile; se verifică cu juristul dacă politica de confidențialitate trebuie completată înainte de live |
