@@ -49,7 +49,11 @@ const CNP1 = cnpWith(2, '900314', '08001');
 const MRZ1 = buildTD1({ doc: 'XY123456', dob: '900314', sex: 'F', exp: '350101', sur: 'POPESCU', given: 'MARIA ELENA', opt1: CNP1 });
 const MRZ_BAD = MRZ1.split('\n').map((l, i) => (i === 1 ? l.replace('900314', '900315') : l)).join('\n'); // cifră greșită în data nașterii (numai pe rândul 2)
 const MRZ_EXPIRED = buildTD1({ doc: 'AB654321', dob: '800101', sex: 'M', exp: '200101', sur: 'VECHI', given: 'ION' });
-const MRZ_AMBIGUOUS = buildTD1({ doc: 'AB654322', dob: '081201', sex: 'F', exp: '350101', sur: 'AMBIGUA', given: 'ANA' });
+// Anul nașterii din două cifre care, în secolul nostru, ar da o persoană sub 18 ani: socotit din anul curent (acum 10 ani), nu o dată fixă
+// (cu „081201” = 01.12.2008 testul a expirat pe 01.12.2026, când persoana a împlinit 18 ani). Fișa alege atunci secolul trecut: 19aa-12-01.
+const AMBIG_YY = String((new Date().getFullYear() - 10) % 100).padStart(2, '0');
+const AMBIG_DOB = '19' + AMBIG_YY + '-12-01';
+const MRZ_AMBIGUOUS = buildTD1({ doc: 'AB654322', dob: AMBIG_YY + '1201', sex: 'F', exp: '350101', sur: 'AMBIGUA', given: 'ANA' });
 
 (async () => {
   const phpBefore = logLines();
@@ -108,7 +112,7 @@ const MRZ_AMBIGUOUS = buildTD1({ doc: 'AB654322', dob: '081201', sex: 'F', exp: 
   checks = await ap.locator('[data-gi-mrz-checks]').innerText();
   ok(/Actul a expirat la 01\.01\.2020/.test(checks), 'act: expirat → „Actul a expirat la 01.01.2020”');
   await fillMrz(MRZ_AMBIGUOUS);
-  ok(/Anul nașterii din act are două cifre/.test(await ap.locator('[data-gi-mrz-checks]').innerText()) && (await ap.inputValue('#gi-f-dob')) === '1908-12-01', 'act: anul nașterii din două cifre care ar da o persoană sub 18 ani → avertisment roșu să se verifice în act (se alege 1908, nu se ascunde)');
+  ok(/Anul nașterii din act are două cifre/.test(await ap.locator('[data-gi-mrz-checks]').innerText()) && (await ap.inputValue('#gi-f-dob')) === AMBIG_DOB, 'act: anul nașterii din două cifre care ar da o persoană sub 18 ani → avertisment roșu să se verifice în act (se alege ' + AMBIG_DOB.slice(0, 4) + ', nu se ascunde)');
   await fillMrz('ceva scris de mână');
   ok(/Nu recunosc rândurile/.test(await ap.locator('[data-gi-mrz-checks]').innerText()), 'act: text oarecare → mesaj clar');
   await fillMrz(MRZ1);
