@@ -74,7 +74,7 @@ Agenții nu modifică ramura și nu ating site-ul live. Corecțiile le aplică s
 
 ## 8. Întrebări pentru proprietară (câte una, pe rând)
 **Cele care decid dacă funcționează:**
-1. La Booking, „Sincronizează calendarele” e vizibil sau ascuns? Dacă e ascuns: dă 5starDesk un link de export pe unitate? Fiecare Glamping și Bungalow e un tip de cameră cu o singură unitate pe Booking?
+1. **[Răspuns 19.12.2026: „Sincronizează calendarele” e vizibil în Extranet, iar unitățile Glamping și Bungalow apar separat în listă. De verificat: butonul „Exportă calendarul” la fiecare unitate.]** La Booking, „Sincronizează calendarele” e vizibil sau ascuns? Dacă e ascuns: dă 5starDesk un link de export pe unitate? Fiecare Glamping și Bungalow e un tip de cameră cu o singură unitate pe Booking?
 2. O captură cu o comandă reală de Glamping din WooCommerce → Comenzi, zona cu rândul rezervat (fără datele clientului). Etichetele de acolo („Check in”? „Pick-up Date”?) decid dacă panoul vede rezervările de pe site. La fel pentru un Bungalow, un Cort și o comandă plătită cu voucher.
 3. O captură cu WooCommerce → Booking & Rental → Sync Order (sunt linkuri de calendar puse? apar comenzi fără client în Comenzi?).
 4. În setările OVABRW: ce stări de comandă blochează zilele (și „În așteptare”)?
